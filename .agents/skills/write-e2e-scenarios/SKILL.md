@@ -15,7 +15,7 @@ Recover the owning menu, requested endpoint, active database PRD, exploration/fl
 
 Q-Rex reads the virtual `docs/prd/<module>/<menu>.md` with file tools; terminals use [database access](../ask-qa/references/prd-database-access.md). An incomplete/unvalidated active PRD is usable; a pending unsaved proposal is not active. If absent, apply `write-prd` to the same owner and retain this scenario objective for return. Supporting menus do not replace its PRD.
 
-Preserve provenance and unknown intent: attributed `spec`, legacy content and evidenced observed behavior remain usable with their uncertainty; observation is a provisional actual baseline. Reuse prior business answers and restrictions. Default to a full pass with important regression branches unless the user established narrower scope. Resolve only consequential unanswered decisions under the shared question rules. Read current host target configuration before browser work.
+Preserve provenance and unknown intent: attributed `spec`, legacy content and evidenced observed behavior remain usable with their uncertainty; observation is a provisional actual baseline. Apply the shared contract's **Check for questions** to coverage, business decisions and restrictions, reusing applicable answers. Default to a full pass with important regression branches unless the user established narrower scope. Read current host target configuration before browser work.
 
 Choose registry-only, author confirmed flows, discover-and-author, or review existing coverage from the requested outcome. Registry-only maps existing assertions and gaps without Gherkin edits. A still-matching confirmed inventory or reviewed batch resumes at its next action rather than repeating earlier steps.
 

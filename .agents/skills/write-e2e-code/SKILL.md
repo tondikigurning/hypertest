@@ -13,6 +13,8 @@ Apply the [shared workflow contract](../ask-qa/references/workflow-contract.md),
 
 Inventory exact feature paths/scenario instances across the requested menu/files and approved batches, including inherited tags/backgrounds/examples, bindings and path/fixture registration. Reuse the previous phase's inventory and implementation map. Missing/duplicate IDs require source locations; matching step names or catalog rows alone do not establish implementation.
 
+Apply the shared contract's **Check for questions** to unresolved scenario intent, exact selection, safe data and execution constraints; reuse applicable answers and evidence from earlier phases.
+
 | Source/intent | Decision |
 | --- | --- |
 | New or changed scenario intent | Require acceptance of the current exact snapshot/scope. |

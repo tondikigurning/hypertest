@@ -4,9 +4,20 @@ Apply this to scoped QA work. It owns scope, continuation, host review gates and
 
 ## Scope and questions
 
-Resolve the outcome and owning module/menu from the conversation, attachments, PRD, feature contents and navigation. Preserve scope/answers across handoffs; a sibling file is relevant only if its contents cover the target. Investigation should settle discoverable facts; ask only consequential gaps that remain. An explanation/review request alone authorizes no implementation.
+Resolve the outcome and owning module/menu from the conversation, attachments, PRD, feature contents and navigation. Preserve scope/answers across handoffs; a sibling file is relevant only if its contents cover the target. An explanation/review request alone authorizes no implementation.
 
-For discovery, reuse purpose/sources, journeys/priorities, roles, defects/tickets and exclusions. Discover rules/messages/data rather than repeating interviews. Ask once per scope about forbidden production mutations unless answered; record an unanswered restriction as unresolved eligibility. Record delegated assumptions and unknown intent. Scope answers and general permission to continue do not approve another gate.
+### Check for questions
+
+At scope recovery, before a decision or affected interaction, and at each phase handoff, check the applicable prompts below. For each, first look for an answer in the current request, prior conversation and relevant available artifacts/configuration; check that it applies to this target, role, state, scope and decision. Reuse an applicable answer even if it came from an earlier phase. Investigate facts that the available sources or safe exploration can establish; ask the user when a relevant decision, restriction or actionable gap remains unresolved. Do not wait for an entire phase to fail before identifying a missing decision.
+
+| When relevant | Check for an unanswered question |
+| --- | --- |
+| Any scoped QA work | Which outcome, menu, target or exact scenario is intended when the available context leaves multiple plausible choices? What constraint or acceptance criterion is needed to choose between materially different outcomes? |
+| PRD or discovery | What production mutations are forbidden for this scope? Ask once unless already answered. Is a required role, access path, source content or safe form value unavailable after relevant checks? Is a login wall, MFA or protected environment outside the authorized access, or is handling real customer data unclear? Ask how to proceed without putting secrets in chat. |
+| Product and scenarios | Does a source/actual discrepancy or ambiguous business rule need a product decision to choose the intended expectation? Are a journey, branch, priority, exclusion or defect/ticket needed for the requested coverage still unresolved? Ask the focused decision or for the real ticket when needed; never invent one. |
+| Implementation or execution | Is the scenario contract or selected identity ambiguous, or is necessary access, safe data, an exact target or an execution constraint unresolved? Ask for the missing information or scoped data-safety decision when it cannot be established safely. Route changed or ambiguous intent through the scenario workflow. |
+
+These are conditional prompts, not a mandatory interview. A sufficiently specific applicable source or prior answer can settle a fact; an observation establishes actual behavior, not product intent. Record provenance, delegated assumptions and unresolved gaps. For source/actual differences retain the evidenced actual behavior as the provisional baseline and keep the product decision open; ask when that decision is needed and present it with the applicable review rather than blocking supported independent work. A previously skipped or refused question remains unresolved; do not repeat it without a changed circumstance or a new reason the decision is needed. An unavailable check alone needs a truthful handoff, not a question. Preserve defaults, existing authorizations and the data-safety exception rules; a scope answer or general permission to continue does not approve a separate gate.
 
 ### Question boundary
 
