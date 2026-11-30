@@ -71,6 +71,13 @@
       "when": 1795677566561,
       "tag": "0009_nice_ender_wiggin",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796034756168,
+      "tag": "0010_github_user_email",
+      "breakpoints": true
     }
   ]
 }

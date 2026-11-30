@@ -118,15 +118,19 @@ export function createAuthRouter({
     const [state, verifier, ...extra] = (cookies(req)[oauthCookie] || "").split(".");
     res.clearCookie(oauthCookie, cookieOptions(req));
     const stateMatches = validState(req.query.state, state);
-    if (extra.length || !stateMatches || typeof req.query.code !== "string" || req.query.error) {
+    const verifierMatches = typeof verifier === "string" && /^[A-Za-z0-9_-]{43}$/.test(verifier);
+    if (extra.length || !stateMatches || !verifierMatches || typeof req.query.code !== "string" || req.query.error) {
       const reason = req.query.error
         ? "provider_rejected"
         : extra.length
           ? "malformed_oauth_cookie"
           : !stateMatches
             ? "state_mismatch"
-            : "missing_authorization_code";
-      process.stderr.write(`[DEBUG-ghauth-26nov] callback rejected (${reason}).\n`);
+            : !verifierMatches
+              ? "pkce_mismatch"
+              : "missing_authorization_code";
+      // biome-ignore lint/suspicious/noConsole: OAuth callback failures must be visible in server logs.
+      console.error("[auth.github.callback]", { stage: "state_pkce_validation", reason });
       return res.redirect("/auth/login?error=github");
     }
     let stage = "token_exchange";
@@ -144,7 +148,12 @@ export function createAuthRouter({
           : error instanceof Error
             ? error.name
             : "unknown";
-      process.stderr.write(`[DEBUG-ghauth-26nov] callback failed during ${stage} (${category}).\n`);
+      // biome-ignore lint/suspicious/noConsole: OAuth callback failures must be visible in server logs.
+      console.error("[auth.github.callback]", {
+        stage: error?.stage || stage,
+        category,
+        ...(Number.isInteger(error?.status) ? { status: error.status } : {}),
+      });
       return res.redirect("/auth/login?error=github");
     }
   });

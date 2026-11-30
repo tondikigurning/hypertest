@@ -124,6 +124,7 @@ export const workspaceUsers = pgTable(
     role: text("role").notNull(),
     status: text("status").notNull().default("active"),
     githubId: text("github_id").unique(),
+    email: text("email"),
     displayName: text("display_name").notNull(),
     username: text("username").unique(),
     passwordHash: text("password_hash"),

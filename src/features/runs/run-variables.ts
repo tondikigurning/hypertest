@@ -20,6 +20,9 @@ function readStoredValues() {
     const oldLocalValues = JSON.parse(localStorage.getItem(oldLocalKey) || "{}");
     const migrated = { ...oldLocalValues, ...oldSessionValues };
     if (Object.keys(migrated).length) sessionStorage.setItem(key, JSON.stringify(migrated));
+    localStorage.removeItem(oldLocalKey);
+    sessionStorage.removeItem(legacySecretKey);
+    sessionStorage.removeItem("automation-run-variables");
     return migrated;
   } catch {
     return {};

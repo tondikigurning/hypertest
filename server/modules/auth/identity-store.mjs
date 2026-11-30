@@ -87,14 +87,23 @@ export async function saveGithubIdentity(identity, db = database()) {
     !/^[1-9][0-9]*$/.test(identity.githubId || "") ||
     typeof identity.displayName !== "string" ||
     !identity.displayName ||
-    identity.displayName.length > 256
+    identity.displayName.length > 256 ||
+    (identity.email !== undefined && (typeof identity.email !== "string" || !identity.email.includes("@")))
   )
     throw new Error("Invalid GitHub identity.");
   return db.transaction(async (tx) => {
     const [user] = await tx
       .insert(workspaceUsers)
-      .values({ role: "engineer", githubId: identity.githubId, displayName: identity.displayName })
-      .onConflictDoUpdate({ target: workspaceUsers.githubId, set: { displayName: identity.displayName } })
+      .values({
+        role: "engineer",
+        githubId: identity.githubId,
+        email: identity.email || null,
+        displayName: identity.displayName,
+      })
+      .onConflictDoUpdate({
+        target: workspaceUsers.githubId,
+        set: { displayName: identity.displayName, email: identity.email || null },
+      })
       .returning({
         id: workspaceUsers.id,
         role: workspaceUsers.role,

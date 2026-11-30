@@ -1,0 +1,1 @@
+ALTER TABLE "automation_workspace_users" ADD COLUMN "email" text;

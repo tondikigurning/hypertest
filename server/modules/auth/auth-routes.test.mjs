@@ -13,17 +13,27 @@ import { createMembersRouter } from "./members-routes.mjs";
 test("local login, OAuth callback, logout and forced password change", async () => {
   const db = database();
   const priorKey = process.env.AGENT_ENCRYPTION_KEY;
+  const priorPublicAccess = process.env.ALLOW_PUBLIC_ACCESS;
+  const priorCallbackUrl = process.env.GITHUB_CALLBACK_URL;
   process.env.AGENT_ENCRYPTION_KEY = randomBytes(32).toString("base64url");
+  process.env.ALLOW_PUBLIC_ACCESS = "true";
+  process.env.GITHUB_CALLBACK_URL = "https://demo.trycloudflare.com/api/auth/github/callback";
   const githubId = String(BigInt(`0x${randomBytes(6).toString("hex")}`) + 1n);
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const app = express();
+  app.set("trust proxy", 1);
   app.use(
     "/api/auth",
     createAuthRouter({
       oauthFactory: () => ({
         start: () => ({ state, verifier, url: "https://github.com/" }),
-        exchange: async () => ({ githubId, displayName: viewer.username, accessToken: "test-token" }),
+        exchange: async () => ({
+          githubId,
+          displayName: viewer.username,
+          email: `${githubId}+${viewer.username}@users.noreply.github.com`,
+          accessToken: "test-token",
+        }),
       }),
     }),
   );
@@ -108,6 +118,7 @@ test("local login, OAuth callback, logout and forced password change", async () 
     assert.equal(repeat.headers.get("location"), "/?auth=github");
     const githubUsers = await db.select().from(workspaceUsers).where(eq(workspaceUsers.githubId, githubId));
     assert.equal(githubUsers.length, 1);
+    assert.equal(githubUsers[0].email, `${githubId}+${viewer.username}@users.noreply.github.com`);
     assert.notEqual(githubUsers[0].id, viewer.id);
     const list = await request("/api/members", { headers: { cookie: githubCookie } });
     assert.equal(list.status, 200);
@@ -128,6 +139,24 @@ test("local login, OAuth callback, logout and forced password change", async () 
     assert.equal((await post(`/api/members/${createdViewer.id}/disable`, {}, githubCookie)).status, 204);
     assert.equal((await post("/api/auth/logout", {}, githubCookie)).status, 204);
     assert.equal((await (await request("/api/auth/session", { headers: { cookie: githubCookie } })).json()).user, null);
+
+    const proxyHeaders = {
+      host: "demo.trycloudflare.com",
+      "x-forwarded-proto": "https",
+      "x-forwarded-for": "203.0.113.1",
+    };
+    const proxyStart = await request("/api/auth/github", { headers: proxyHeaders });
+    assert.equal(proxyStart.status, 302);
+    const proxyCookie = proxyStart.headers.get("set-cookie").split(";")[0];
+    assert.match(proxyStart.headers.get("set-cookie"), /; Secure/i);
+    const proxyCallback = await request(`/api/auth/github/callback?state=${state}&code=proxy-test`, {
+      headers: { ...proxyHeaders, cookie: proxyCookie },
+    });
+    assert.equal(proxyCallback.headers.get("location"), "/?auth=github");
+    assert.match(
+      proxyCallback.headers.getSetCookie().find((value) => value.startsWith("automation_session=")),
+      /; Secure/i,
+    );
   } finally {
     server.close();
     if (priorPort === undefined) delete process.env.WEB_PORT;
@@ -140,6 +169,10 @@ test("local login, OAuth callback, logout and forced password change", async () 
     }
     if (priorKey === undefined) delete process.env.AGENT_ENCRYPTION_KEY;
     else process.env.AGENT_ENCRYPTION_KEY = priorKey;
+    if (priorPublicAccess === undefined) delete process.env.ALLOW_PUBLIC_ACCESS;
+    else process.env.ALLOW_PUBLIC_ACCESS = priorPublicAccess;
+    if (priorCallbackUrl === undefined) delete process.env.GITHUB_CALLBACK_URL;
+    else process.env.GITHUB_CALLBACK_URL = priorCallbackUrl;
     await closeDatabase();
   }
 });
