@@ -29,19 +29,19 @@ Exploration finds possible journeys. It does not prove the PRD is complete. Rele
 
 1. Explore E2E-owned records within task scope and host approvals; follow data safety for every mutation.
 2. Mutate E2E-owned records, named `E2E <relevant words> <DDMMYYYYHHmm>`, where data safety permits. Seed data and shared settings are read-only unless the specific record and operation receive the applicable scoped exception under data safety.
-3. If you cannot find or create the E2E data you need, stop and ask for explicit, scoped permission. Restoring state afterward is not permission.
-4. Navigate from the app's own navigation, not by guessing URLs.
-5. Snapshot first, then search the saved snapshot for the element you need. Do not read the whole tree.
-6. Drive interactions with the `eNN` refs from the latest snapshot. Re-snapshot after any change that re-renders the page.
+3. If E2E data needed for the current investigation cannot be found or created, follow the data-safety exception procedure before any non-E2E mutation. Restoring state afterward is not permission. Defer an outcome that is not needed for the current proposal and record the gap.
+4. Open the explicitly supplied target URL when it matches the authorized host; otherwise use known routes or the app's navigation. Do not guess URLs.
+5. Use the latest snapshot returned by an action when it contains what is needed; search or scope large snapshots. Request another snapshot only when needed for a current ref or missing information.
+6. Drive interactions with current `eNN` refs, or with verified supported locators. Refresh temporary refs after navigation or material re-render when the returned snapshot does not already supply them.
 7. Use supported request evidence for method/path/status. Terminal hosts may inspect `request <n>`; Q-Rex exposes request listings only. Record missing contract fields as unverified.
 8. Screenshots show what you saw. They are never a locator source.
 9. When the UI shows real data, describe it generically. Do not copy real names, emails, phone numbers or order numbers into notes or evidence names.
 
 ## Checklist by area
 
-Use these areas as exploration prompts, not PRD sections or a requirement quota. Retain findings that define a business outcome, consequential branch, prerequisite or explicit requirement; routine control inventories stay in working notes. If an area does not exist, note how you checked; inaccessible areas remain unverified. Consolidate coverage limits in the PRD instead of copying this checklist into it.
+Use these areas as prompts for the focused pass, not a mandatory test list, PRD sections or a requirement quota. Retain findings that define a business outcome, consequential branch, prerequisite or explicit requirement; routine control inventories stay in working notes. Claim an area does not exist only when checked; inaccessible or deferred areas remain unverified. Consolidate coverage limits in the PRD instead of copying this checklist into it.
 
-Before exploring, reconcile the saved inventory with all in-scope functions, actions and behavioral branches from every readable source, referencing the source. During exploration, add every newly found in-scope action in navigation, menus, tabs, dialogs, record states and available roles. Reuse applicable attempts and investigate only missing outcomes or branches, including permitted E2E-owned mutations. For each record the attempt and evidence or its specific blocker, pending user answer or explicit exclusion and next step in `.exploration.md`. Revisit affected entries as new controls and dependencies appear. Account for every item before review; do not mark blocked or untried actions as explored. This inventory does not turn every control into a PRD requirement or E2E scenario.
+Before exploring, reconcile the saved inventory with in-scope functions and consequential branches from readable sources. During the focused pass capture the menu's primary actions and consequential newly discovered journeys. Reuse applicable attempts and prioritize the reported issue and information needed for main journeys, including permitted E2E-owned mutations where useful. For each known consequential item, record evidence, a specific blocker, pending answer, explicit exclusion or unverified/deferred status and next action in `.exploration.md`. An untried item is not explored. Do not independently exercise every routine option, filter combination, table setting or unreachable role merely to check a box; record consequential limits and investigate further when requested or needed for an actual decision. This inventory does not turn every control into a PRD requirement or E2E scenario.
 
 ### 1. Entry and navigation
 
