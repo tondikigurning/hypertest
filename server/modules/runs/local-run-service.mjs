@@ -25,9 +25,6 @@ const environments = environmentIds.map((id) => ({
   target: `https://converge.${id}.hyperscal.com/`,
 }));
 const defaultEnvironment = configuredEnvironment;
-const bddgen = join(dirname(require.resolve("playwright-bdd/package.json")), "dist/cli/index.js");
-const playwright = join(dirname(require.resolve("@playwright/test")), "cli.js");
-const tsx = require.resolve("tsx/cli");
 const evidenceCli = join(repoRoot, "packages/internal/test-utils/src/export/evidence-cli.ts");
 
 function runnerBaseEnvironment() {
@@ -223,7 +220,14 @@ export function createLocalRunService({
         collections.clear();
         generatedFingerprint = undefined;
         generatedFilesKey = undefined;
-        if (!(await command(bddgen, [`--config=${configFile}`], env, workspaceE2e))) {
+        if (
+          !(await command(
+            join(dirname(require.resolve("playwright-bdd/package.json")), "dist/cli/index.js"),
+            [`--config=${configFile}`],
+            env,
+            workspaceE2e,
+          ))
+        ) {
           if (run.cancelRequested) return;
           run.error = "Unable to generate BDD tests. Check the local runner configuration.";
           return;
@@ -241,7 +245,7 @@ export function createLocalRunService({
       if (!suites) {
         if (
           !(await command(
-            playwright,
+            join(dirname(require.resolve("@playwright/test")), "cli.js"),
             ["test", `--config=${configFile}`, ...files, "--list", "--reporter=json"],
             { ...env, PLAYWRIGHT_JSON_OUTPUT_NAME: collection },
             workspaceE2e,
@@ -265,7 +269,7 @@ export function createLocalRunService({
       if (run.cancelRequested) return;
       run.stage = "executing";
       const ok = await command(
-        playwright,
+        join(dirname(require.resolve("@playwright/test")), "cli.js"),
         ["test", `--config=${configFile}`, ...files, `--grep=${selection}`],
         env,
         workspaceE2e,
@@ -355,7 +359,7 @@ export function createLocalRunService({
     let uploaded = false;
     try {
       uploaded = await command(
-        tsx,
+        require.resolve("tsx/cli"),
         [evidenceCli, "--push", "--auto", "--results", resultsPath, "--environment", environmentId, "--run-id", run.id],
         uploadEnvironment,
         repoRoot,

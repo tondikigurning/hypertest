@@ -35,6 +35,22 @@ The API encrypts provider keys before storing them in PostgreSQL. Saved keys are
 
 Q-Rex draft scenarios appear in Explorer. Select one and use **Run scenario** in Scenario Details; approved draft scenarios run through an isolated Docker runner after separate data-safety approval. The live run view shows browser frames and scenario progress while the draft runs. Automation UI runs retain screenshots and video but disable Playwright traces and HTML reports because they can contain credentials. The runner removes its temporary browser authentication state after the run. Draft results and evidence remain temporary and separate from official explorer results. The regular explorer runner executes scenarios from the current checkout and cannot verify unmerged agent changes. Browser exploration uses an origin-restricted proxy and may not work when the target depends on separate SSO, API, or asset origins. While Q-Rex explores, a draggable browser preview appears in Hypertest and closes when exploration ends. Chromium runs headlessly so no desktop browser window opens; the preview shows the managed CLI session.
 
+## Docker image (local preview)
+
+The image serves the Vite build and API on port 3111. For a fresh database, build the image and apply migrations before starting the app:
+
+```sh
+docker compose build app
+docker compose up -d postgres
+docker compose run --rm app pnpm db:migrate
+docker compose run --rm app pnpm db:sync-catalog
+docker compose up -d app
+```
+
+The app and database ports are published on host loopback only. The image is not a hosted production service: existing local-request checks reject requests forwarded through Docker's bridge when their source is not loopback, including authentication and runner requests. Consequently the containerized UI may not be usable on typical Docker installations. The image also does not include a Git checkout, Chromium, or a Docker daemon, so agent workspaces and scenario execution are not supported by this configuration. Use the local development setup for those features; do not expose this container publicly. The app health endpoint reports that the server is listening, not database or feature readiness.
+
+The named cache volume retains local encryption state; back it up alongside PostgreSQL if it contains keys. Compose loads optional OAuth, encryption, and evidence settings from the root `.env` file when present; do not bake secrets into the image. The Compose database URL overrides a value in `.env`. After startup, run `docker compose exec app pnpm db:migrate` or `docker compose exec app pnpm db:sync-catalog` as needed. Migrations are explicit and are not run automatically at startup. The default database credentials are for local use only.
+
 ## Scenario safety
 
 See the [Q-Rex workflow guide](docs/automation/README.md) for skill handoffs, review gates, available tools and agent verification commands.

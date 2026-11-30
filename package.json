@@ -29,6 +29,7 @@
     "@tanstack/react-query": "^5.85.0",
     "ai": "^7.0.166",
     "dotenv": "^17.2.3",
+    "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
     "express": "^4.21.1",
@@ -52,7 +53,6 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.2.0",
     "concurrently": "^9.0.1",
-    "drizzle-kit": "^0.31.11",
     "tsx": "^4.20.3",
     "typescript": "^5.9.2",
     "vite": "^8.1.5"
