@@ -41,12 +41,7 @@ export function getRunConfig(_req, res) {
     target: service.target,
     environments: service.environments,
     defaultEnvironment: service.defaultEnvironment,
-    variables: variables.map((variable) => ({
-      ...variable,
-      ...(variable.name === "E2E_CASE_CUSTOMER_ID"
-        ? { defaultValue: service.variableDefaults.E2E_CASE_CUSTOMER_ID }
-        : {}),
-    })),
+    variables,
   });
 }
 
