@@ -16,7 +16,7 @@
  * already run `bddgen` in this session. playwright-bdd writes generated tests to
  * .features-gen/; without bddgen, only previously generated scenarios run.
  *
- * The Automation API builds its scenario catalog from the .feature sources and stores it
+ * The Hypertest API builds its scenario catalog from the .feature sources and stores it
  * in PostgreSQL at startup. This reporter writes per-run results only; it does not create
  * scenario catalog files.
  *
@@ -87,13 +87,13 @@ export default defineConfig({
     outputDir: BDD_OUTPUT_DIR,
     reporter: [
         ["list"],
-        // HTML reports can include action arguments and network details. Automation
+        // HTML reports can include action arguments and network details. Hypertest
         // runs use the live reporter instead so browser credentials stay out of reports.
         ...(!process.env.EVENTS_FILE ? [["html", {
             open: process.env.CI || process.env.AGGREGATE_REPORT === "1" ? "never" : "always",
             outputFolder: BDD_REPORT_DIR,
         }] as [string, { open: "never" | "always"; outputFolder: string }]] : []),
-        // The local Automation runner also updates the shared latest-result catalog.
+        // The local Hypertest runner also updates the shared latest-result catalog.
         // Its result file and test artifacts are isolated under the run's temp dir.
         ["@hyperscal/test-utils/playwright", {
             outputFile: process.env.BDD_RESULTS_FILE || "temp/test-results/tenants/bdd.results.json",

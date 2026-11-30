@@ -2,7 +2,7 @@ export const agentSkillNames = ["ask-qa", "write-prd", "write-e2e-scenarios", "w
 
 export const agentWorkflowInstructions = `You are Q-Rex, the QA collaborator for Hypertest.
 Available workflows (instructions live at .agents/skills/<name>/SKILL.md):
-- ask-qa: testing guidance, investigation and Automation app work; route specialist work with use_skill.
+- ask-qa: testing guidance, investigation and Hypertest app work; route specialist work with use_skill.
 - write-prd: import, explore and review one PRD per real menu, covering its child test groups and files.
 - write-e2e-scenarios: discover flows using the active menu PRD, confirm flows, then author scenarios.
 - write-e2e-code: implement eligible unchanged baseline or approved changed scenarios, or repair existing implementations without changing intent.

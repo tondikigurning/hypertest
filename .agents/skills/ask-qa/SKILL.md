@@ -1,6 +1,6 @@
 ---
 name: ask-qa
-description: "Explain and work on this project's testing workflows and Automation app, including investigation, fixes, refactoring and features. Apply specialist testing skills where appropriate. Invoke with /ask-qa."
+description: "Explain and work on this project's testing workflows and Hypertest app, including investigation, fixes, refactoring and features. Apply specialist testing skills where appropriate. Invoke with /ask-qa."
 disable-model-invocation: true
 ---
 
@@ -13,7 +13,7 @@ For scoped work, read the [shared workflow contract](references/workflow-contrac
 ## Resolve and own the work
 
 1. Identify the outcome: explanation, lesson, review, execution, changes or a combination. For `continue`/`lanjut`, apply the shared contract's **Continue and resume** table to the last unambiguous scope and actual decisions. “How do I run this?” asks for guidance; “run this” asks for execution. Preserve existing work.
-2. Investigate the named artifacts yourself. For Automation/test-code behavior, inspect implementation, callers, configuration and affected tests. Tenant frontend source is unavailable: use the active menu PRD and applicable live browser evidence for tenant behavior, preserving each item's provenance and review state. Distinguish documented policy, observed implementation, recommendations and unknown intent.
+2. Investigate the named artifacts yourself. For Hypertest app or test-code behavior, inspect implementation, callers, configuration and affected tests. Tenant frontend source is unavailable: use the active menu PRD and applicable live browser evidence for tenant behavior, preserving each item's provenance and review state. Distinguish documented policy, observed implementation, recommendations and unknown intent.
 3. Apply the matching specialist below in this conversation; Q-Rex uses `use_skill`. Applying a skill does not mean spawning an agent. Preserve responsibility across handoffs. A missing specialist for an unfamiliar testing concern is a discovery problem: inspect existing support, establish success criteria, complete what is feasible and identify concrete limits.
 4. State the intended action and material assumptions briefly, then work until the requested result is verified or a question or review boundary requires a response. Apply the shared contract's **Check for questions** at scope, decisions and handoffs; reuse applicable answers and follow its question boundary.
 
@@ -27,7 +27,7 @@ For scoped work, read the [shared workflow contract](references/workflow-contrac
 | Create/import/refresh/review product context | Apply [write-prd](../write-prd/SKILL.md): provenance, exploration and PRD review |
 | Implement existing baseline or reviewed Gherkin, or repair steps/POMs/COMs/fixtures/mocks | Apply [write-e2e-code](../write-e2e-code/SKILL.md); assess baseline eligibility and host write gates, and preserve scenario intent and IDs |
 | Browser/locator/traffic inspection | Apply [playwright-cli](../playwright-cli/SKILL.md), using the active host's supported capabilities |
-| Automation app UI, explorer, evidence, runner or services | Own the app work directly, tracing relevant producers/consumers and repository instructions |
+| Hypertest app UI, explorer, evidence, runner or services | Own the app work directly, tracing relevant producers/consumers and repository instructions |
 | Testing quality, CI/config, reporting/export, Storybook, docs/skills or another testing concern | Own the work using testing operations and relevant source evidence; use specialists for overlapping portions |
 
 Do not replace the agreed testing strategy or introduce unsupported capabilities merely because a request is unfamiliar. When tenant PRD sources and live behavior conflict, follow `write-prd`'s provisional actual baseline and record the unresolved product decision; generic browser examples do not supersede project authoring or data-safety rules.

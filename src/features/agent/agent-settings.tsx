@@ -361,7 +361,7 @@ export function AgentSettings({
       <AgentSettingsPanel label="AI provider settings">
         <h2>AI provider and usage</h2>
         <AgentAlert>
-          {error || "Could not load provider settings. Check that the local Automation API is running."}
+          {error || "Could not load provider settings. Check that the local Hypertest API is running."}
         </AgentAlert>
         <AgentSettingsActions>
           <AgentWorkspaceButton

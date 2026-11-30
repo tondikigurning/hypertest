@@ -33,7 +33,7 @@ async function waitForLocalApi() {
     if (await canConnectToLocalApi()) return;
     if (!waitMessageShown) {
       process.stdout.write(
-        `Waiting for the Automation API at http://${localApiHost}:${localApiPort} before starting Vite...\n`,
+        `Waiting for the Hypertest API at http://${localApiHost}:${localApiPort} before starting Vite...\n`,
       );
       waitMessageShown = true;
     }
@@ -41,7 +41,7 @@ async function waitForLocalApi() {
   }
 
   throw new Error(
-    `The Automation API did not start at http://${localApiHost}:${localApiPort} within ${apiWaitTimeoutMs / 1000} seconds. Check the API process output.`,
+    `The Hypertest API did not start at http://${localApiHost}:${localApiPort} within ${apiWaitTimeoutMs / 1000} seconds. Check the API process output.`,
   );
 }
 

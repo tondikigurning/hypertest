@@ -1,6 +1,6 @@
-# Automation app: instructions for contributors and coding agents
+# Hypertest app: instructions for contributors and coding agents
 
-These instructions apply to the Automation app at the repository root. Before editing, read
+These instructions apply to the Hypertest app at the repository root. Before editing, read
 `README.md`, `docs/automation/README.md`, the relevant source and its callers, and affected BDD scenarios. `SPEC.md`
 describes a draft hosted product; use the README and implementation to understand what the local preview supports.
 

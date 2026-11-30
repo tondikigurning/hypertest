@@ -9,6 +9,6 @@ const port = localApiPort;
 const scenarioCount = await syncScenarioCatalog();
 createApp().listen(port, host, () => {
   process.stdout.write(
-    `Automation API listening at http://${host}:${port}; ${scenarioCount} scenarios loaded into PostgreSQL.\n`,
+    `Hypertest API listening at http://${host}:${port}; ${scenarioCount} scenarios loaded into PostgreSQL.\n`,
   );
 });

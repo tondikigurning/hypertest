@@ -614,7 +614,7 @@ export function AgentWidget({
     } catch (cause) {
       setDraftError(
         cause instanceof SyntaxError
-          ? "Could not prepare the workspace. Check that the local Automation API is running."
+          ? "Could not prepare the workspace. Check that the local Hypertest API is running."
           : cause instanceof Error
             ? cause.message
             : "Could not prepare the workspace.",
@@ -2008,7 +2008,7 @@ export function AgentWidget({
           )}
           {view !== "history" && (error || session?.error || connectionError) && (
             <AgentAlert>
-              {error || session?.error || "Cannot connect to the local Automation API. Retrying..."}
+              {error || session?.error || "Cannot connect to the local Hypertest API. Retrying..."}
             </AgentAlert>
           )}
           {session?.approvalRequest ? (

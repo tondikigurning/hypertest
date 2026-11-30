@@ -1,6 +1,6 @@
-# Carry out E2E and Automation work
+# Carry out E2E and Hypertest app work
 
-Use this for E2E execution, scenario maintenance, test infrastructure and Automation app changes. Apply the scenario or code skill when the work changes those artifacts.
+Use this for E2E execution, scenario maintenance, test infrastructure and Hypertest app changes. Apply the scenario or code skill when the work changes those artifacts.
 
 ## When no workflow fits
 
@@ -16,7 +16,7 @@ These command steps apply to a terminal host with the checkout runner. Q-Rex can
 1. Read the selected .feature setup, steps, tags and page/component objects. Follow .agents/skills/write-e2e-scenarios/references/data-safety.md before scenarios that can mutate live data.
 2. Establish the target environment and credentials using the host-specific shared contract without printing secret values. Before production execution, exclude `@production-restricted` and mutation scenarios with unresolved production eligibility until an approved safe treatment exists; the tag alone is not enforced.
 3. Check the working tree and report the command, selection and material side effects before running.
-4. Inspect e2e/package.json and its runner script, then select only the authorized scenarios using supported options. pnpm test:bdd runs BDD generation and Playwright and may sync the catalog, import results and upload evidence when configured. Do not run BDD generation concurrently with the Automation local runner because generated files are shared.
+4. Inspect e2e/package.json and its runner script, then select only the authorized scenarios using supported options. pnpm test:bdd runs BDD generation and Playwright and may sync the catalog, import results and upload evidence when configured. Do not run BDD generation concurrently with the Hypertest local runner because generated files are shared.
 5. Inspect the selected count, failures, skips and generated output paths. A filtered run does not freshly verify scenarios it did not execute.
 
 The runner skips @quarantine scenarios unless RUN_QUARANTINE=1 is set. Inspect the active fixture and filters before interpreting a selection. Do not remove @fixme or quarantine tags to manufacture a pass.
@@ -24,10 +24,10 @@ The runner skips @quarantine scenarios unless RUN_QUARANTINE=1 is set. Inspect t
 ## Maintain scenarios and scenario metadata
 
 - Change scenario intent only through the flow-list confirmation and scenario review gates in write-e2e-scenarios. Technical implementation and repair of reviewed scenarios follow write-e2e-code.
-- Keep BDD feature files as the authored scenario source. The Automation API syncs their metadata to PostgreSQL; BDD runs write result JSON separately.
+- Keep BDD feature files as the authored scenario source. The Hypertest API syncs their metadata to PostgreSQL; BDD runs write result JSON separately.
 - Keep catalog metadata, actual Playwright outcomes and evidence upload status distinct.
 
-## Maintain the Automation app
+## Maintain the Hypertest app
 
 Read README.md, docs/automation/README.md, docs/SPEC.md, package.json and vite.config.ts before changes to the app or runner. Trace UI, server, catalog, result and evidence consumers as applicable. The local preview is loopback-only and is not a hosted execution service.
 

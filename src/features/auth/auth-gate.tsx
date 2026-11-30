@@ -124,7 +124,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             <img src={new URL("../../assets/hyperscal-icon.svg", import.meta.url).href} width="32" height="32" alt="" />
             <span>HyperTest</span>
           </div>
-          <p className="auth-eyebrow">AUTOMATION WORKSPACE</p>
+          <p className="auth-eyebrow">HYPERTEST WORKSPACE</p>
           <h1 id="auth-title">{user ? "Set a new password" : "Welcome back"}</h1>
           <p className="auth-intro">
             {user

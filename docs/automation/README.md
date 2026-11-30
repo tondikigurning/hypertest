@@ -1,4 +1,4 @@
-# Q-Rex workflow in the local Automation preview
+# Q-Rex workflow in the local Hypertest preview
 
 Q-Rex is a tool-calling QA collaborator. The API runs the model loop and gives it scoped file,
 review, question and browser tools. It does not give the model a shell. The workflow

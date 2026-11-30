@@ -1,4 +1,4 @@
-# Hypertest Automation sources
+# Hypertest sources
 
 Paths are relative to the repository root. Follow callers and imports when the requested behavior crosses modules.
 
@@ -17,7 +17,7 @@ Paths are relative to the repository root. Follow callers and imports when the r
 | Reviewed step definitions, page objects, fixtures and mocks | `.agents/skills/write-e2e-code/SKILL.md` and its relevant references |
 | Browser inspection and authenticated sessions | `.agents/skills/playwright-cli/SKILL.md` and its relevant references |
 
-## Automation app
+## Hypertest app
 
 | Topic | Start here |
 | --- | --- |

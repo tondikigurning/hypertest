@@ -1,4 +1,4 @@
-﻿import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { lstat, mkdtemp, readdir, readFile, realpath, unlink } from "node:fs/promises";
@@ -140,7 +140,7 @@ export function validateAnswers(questions, answers) {
     const value = answers[question.id];
     if (question.isSecret) {
       result[question.id] = {
-        answers: ["[Credential withheld. Configure it in Automation Variables and use only its variable name.]"],
+        answers: ["[Credential withheld. Configure it in Hypertest Variables and use only its variable name.]"],
       };
       continue;
     }

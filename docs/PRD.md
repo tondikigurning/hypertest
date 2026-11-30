@@ -1,10 +1,10 @@
-# PRD — Automation Workspace
+# PRD — Hypertest Workspace
 
 *Nama kerja produk · Versi 0.1 (draft) · 9 November 2026 · Disusun dari sesi wawancara dengan product owner*
 
 ## 1. Ringkasan
 
-Automation Workspace adalah aplikasi web internal bagi FE Test Engineer dan QA Engineer di Hyperscal untuk **membuat, menjalankan, dan memelihara automation test Playwright BDD** dengan bantuan **AI Agent**. Agent menjalankan workflow skill yang sudah ada (`write-e2e-scenarios`, `write-e2e-code`, `ask-qa`) dan satu skill baru (`write-prd`), memakai API key AI milik pengguna sendiri (BYOK).
+Hypertest Workspace adalah aplikasi web internal bagi FE Test Engineer dan QA Engineer di Hyperscal untuk **membuat, menjalankan, dan memelihara automation test Playwright BDD** dengan bantuan **AI Agent**. Agent menjalankan workflow skill yang sudah ada (`write-e2e-scenarios`, `write-e2e-code`, `ask-qa`) dan satu skill baru (`write-prd`), memakai API key AI milik pengguna sendiri (BYOK).
 
 Produk ini hidup di **repo terpisah** dari aplikasi FE yang dites, sehingga agent tidak bisa membaca source FE. Pengetahuan tentang aplikasi target datang dari **PRD per menu** (di-upload atau dihasilkan agent lewat eksplorasi `playwright-cli`) dan dari eksplorasi UI langsung.
 
@@ -29,7 +29,7 @@ Aplikasi target pertama adalah **Converge** (`converge.<env>.hyperscal.com`, env
 
 **Non-goals (MVP)**
 
-- Unit/integration test (Vitest), CI, dan pengembangan Automation app lama.
+- Unit/integration test (Vitest), CI, dan pengembangan Hypertest app lama.
 - Manajemen banyak Project lewat UI (skema data sudah siap, UI belum).
 - Login memakai plan subscription, notifikasi Slack, dan ekspor ke Google Drive.
 - Menggantikan review PR manusia di GitHub.
@@ -178,7 +178,7 @@ Skill tetap di repo test dan perlu disesuaikan karena source FE tidak tersedia d
 
 - **write-e2e-scenarios**: ganti penelusuran route dari source (`_protected+/...`) dengan PRD + eksplorasi UI; module dan menu ditentukan dari PRD atau navigasi UI; wawancara memakai ulang jawaban dari PRD; konvensi ID (`TEN_<CODE>_<FLG>_E2E_NNN`) menjadi prefix yang dikonfigurasi per Project. Gerbang dan format pertanyaan tetap.
 - **write-e2e-code**: verifikasi locator hanya lewat snapshot `playwright-cli` (tanpa membaca source FE); perintah run mengikuti repo baru; langkah catalog Markdown dan laporan agregat unit test dihapus; hasil run keluar sebagai result contract untuk diingest app.
-- **ask-qa**: dipangkas menjadi panduan workflow E2E (PRD → scenario → code → run → PR); bagian Automation app lama, Vitest, dan CI dihapus.
+- **ask-qa**: dipangkas menjadi panduan workflow E2E (PRD → scenario → code → run → PR); bagian Hypertest app lama, Vitest, dan CI dihapus.
 - **write-prd**: skill baru (bagian 8.9).
 - **Perlu ditinjau**: baris *Entity options input* di tiap skill; rujukan ke `write-unit-tests`, `testing-operations.md`, `source-map.md`, dan skill `playwright-cli` beserta references-nya (harus ada di repo baru atau dihapus dari rujukan).
 - Struktur folder `bdd/` (components, features, fixtures, pages, setup, steps, utils) dibawa dari repo lama.

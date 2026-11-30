@@ -1,10 +1,10 @@
-# Automation Workspace — Product Specification
+# Hypertest Workspace — Product Specification
 
 Status: product draft, reconciled with docs/PRD.md v0.1 on 11 November 2026. Hosted product requirements are described below; the current loopback preview is documented separately in “Local preview boundary.”
 
 ## Purpose
 
-Automation Workspace is an internal web product for FE Test Engineers and QA Engineers to create, run, and maintain Playwright BDD automation with an AI agent. It supports the workflow from product context (PRD) through reviewed scenarios, implementation, execution, and a GitHub pull request.
+Hypertest Workspace is an internal web product for FE Test Engineers and QA Engineers to create, run, and maintain Playwright BDD automation with an AI agent. It supports the workflow from product context (PRD) through reviewed scenarios, implementation, execution, and a GitHub pull request.
 
 The first Project targets Converge at converge.<env>.hyperscal.com. Its initial environments are dev, stt, stt1, and pp. The test repository is separate from the Converge frontend repository, so the agent cannot inspect frontend source. Product context comes from per-menu PRDs and direct UI exploration with playwright-cli.
 
@@ -74,7 +74,7 @@ Isolate R2 object paths and latest results by environment and scenario. Do not r
 
 ## PRD authoring and AI agent
 
-The intended agent is a persistent chat widget in Automation. A user may ask in natural language about a selected scenario or a broader module or menu; selecting a scenario is optional, and the active context is visible. Normal QA requests enter the ask-qa workflow and use the relevant specialist skill as work progresses. Users may explicitly invoke /ask-qa, /write-prd, /write-e2e-scenarios, or /write-e2e-code. Show discoverable command suggestions and report clearly when a required skill is unavailable.
+The intended agent is a persistent chat widget in Hypertest. A user may ask in natural language about a selected scenario or a broader module or menu; selecting a scenario is optional, and the active context is visible. Normal QA requests enter the ask-qa workflow and use the relevant specialist skill as work progresses. Users may explicitly invoke /ask-qa, /write-prd, /write-e2e-scenarios, or /write-e2e-code. Show discoverable command suggestions and report clearly when a required skill is unavailable.
 
 Use the maintained skills and their references from the draft’s .agents/skills directory. The agent can read, write, and edit files in its isolated workspace; use Git and playwright-cli; run approved tests; ask interactive questions; and display diffs. Skill guidance does not by itself prove that a consequential boundary was followed.
 
@@ -140,7 +140,7 @@ The local preview can upload evidence to R2 when configured, using the same priv
 
 BDD source files live under e2e/tests/bdd/features. Scenario IDs and `@flow:` tags in those feature files provide catalog identity and collapsible flows. Steps, fixtures, page objects, and components implement the automation. Scenario discovery and review precede changes to scenario intent. Work on source files rather than generated catalog output, and preserve scenario and flow identities.
 
-The existing Playwright BDD configuration uses one worker and zero automatic retries, captures screenshots and video, retains traces on failure, and separates authentication from authenticated projects. The BDD command generates tests before invoking Playwright. The local Automation runner uses a temporary append-only event file and browser frames for its live view; the BDD result file is written at run end. These local mechanisms do not provide a hosted queue, queue position, durable progress events, or worker recovery.
+The existing Playwright BDD configuration uses one worker and zero automatic retries, captures screenshots and video, retains traces on failure, and separates authentication from authenticated projects. The BDD command generates tests before invoking Playwright. The local Hypertest runner uses a temporary append-only event file and browser frames for its live view; the BDD result file is written at run end. These local mechanisms do not provide a hosted queue, queue position, durable progress events, or worker recovery.
 
 The current reporter builds scenario results during execution but writes its results file at run end. Hosted live progress requires an event channel or equivalent. The local uploader stores file attachments under an environment-, app-, feature-, and scenario-specific path in R2. R2 uses stable latest keys and replaces files no longer produced after the current upload succeeds. It writes the latest evidence reference into the result only after the selected uploads succeed. Automatic upload is skipped when R2 is not configured. Hosted R2 storage uses the same environment and scenario isolation.
 
