@@ -28,7 +28,7 @@ Terminal: read the current `ENV` in `e2e/.env.local` when selecting a tenant tar
 | Feasible current-phase work remains | Resume its first unfinished item using the inventory/batch plan. Retain unchanged blockers; finish independent supported work. |
 | PRD complete | Apply `write-e2e-scenarios` to the same menu using its active PRD, answers and observations. Flow confirmation still applies. |
 | Flows confirmed | Author scenarios under `write-e2e-scenarios`; flow confirmation does not approve them. |
-| Scenario batch approved | Check/record the actual decision against current sources. Finish planned scenario-only batches, then apply `write-e2e-code` to eligible scope under the host restrictions below. |
+| Scenario batch approved | Check/record the actual decision against current sources. Finish feasible scenario authoring and scenario-only reviews across the requested scope, including unfinished branches within a reviewed batch; carry concrete blockers and next actions forward. Then apply `write-e2e-code` to eligible scope if implementation is requested, under the host restrictions below. |
 | Implementation/checks incomplete | Continue supported authorized work or evidence-based diagnosis. Retain unavailable checks as pending; unchanged successful checks need no repeat without a new reason. |
 | Scope and feasible checks complete | Report completion/external blockers; do not restart phases, choose another target or publish. |
 

@@ -252,12 +252,21 @@ test("skill handoffs supply current system instructions without copying document
   assert.ok(requests[1].messages[0].content.includes(prdInstructions));
   assert.ok(requests[2].messages[0].content.includes(scenarioInstructions));
   assert.ok(!requests[2].messages[0].content.includes(prdInstructions));
+  const scenarioPrompt = requests[2].messages[0].content;
+  assert.match(scenarioPrompt, /target at least three distinct supported scenarios/i);
+  assert.match(scenarioPrompt, /split a flow when scenario volume, complexity/i);
+  assert.match(scenarioPrompt, /PRD-supported mutation success.*exact E2E-owned record.*without a live mutation/i);
+  assert.match(
+    scenarioPrompt,
+    /resume remaining feasible scenario authoring and reviews before activating write-e2e-code/i,
+  );
 
   const resumed = resumeSession();
   await resumed.send("Continue.");
   await waitFor(resumed, (state) => !state.busy);
   const restored = requests.at(-1);
   assert.ok(restored.messages[0].content.includes(scenarioInstructions));
+  assert.match(restored.messages[0].content, /continue all feasible unfinished scenario work/i);
   const results = restored.messages.filter((message) => message.role === "tool");
   assert.deepEqual(
     results.map((message) => JSON.parse(message.content)),
@@ -595,6 +604,49 @@ test("scenario-only batches can be reviewed cumulatively before implementation c
   await writeFile(featureFile, `${second}  Scenario: Duplicate\n    Given an order\n`);
   await assert.rejects(session.approveScenarios((await session.diff()).digest), /already contains E2E implementation/);
   assert.equal(await readFile(implementation, "utf8"), "// implementation\n");
+});
+
+test("a confirmed flow can continue across scenario reviews without losing other confirmed flows", async (t) => {
+  const prd = "# Orders\nUsers can create and delete orders.\n";
+  const first = "Feature: Orders\n  @flow:CREATE\n  Scenario: Create\n    Given an owned order\n";
+  const second = `${first}  @flow:CREATE\n  Scenario: Cancel create\n    Given an unsaved order\n  @flow:DELETE\n  Scenario: Delete\n    Given an owned order\n`;
+  const responses = [
+    { tool: "use_skill", input: { skill: "write-e2e-scenarios" } },
+    {
+      tool: "confirm_flows",
+      input: {
+        featurePath,
+        prdPath,
+        flows: [
+          { id: "CREATE", description: "Create an order" },
+          { id: "DELETE", description: "Delete an order" },
+        ],
+      },
+    },
+    { tool: "write_file", input: { path: featurePath, content: first } },
+    { text: "Review the first portion." },
+  ];
+  const { session, workspace, requests } = await workflow(t, responses, {}, { [prdPath]: prd });
+  await session.send("Draft and review all order scenarios.");
+  const flows = await waitFor(session, (state) => state.approvalRequest || !state.busy);
+  assert.equal(flows.approvalRequest?.kind, "flow-review");
+  session.decideApproval(flows.approvalRequest.id, "accept");
+  await waitFor(session, (state) => !state.busy);
+  await session.approveScenarios((await session.diff()).digest);
+
+  responses.push(
+    { tool: "write_file", input: { path: featurePath, content: second } },
+    { tool: "use_skill", input: { skill: "write-e2e-code" } },
+    { text: "Review the cumulative scenarios." },
+  );
+  await session.send("Continue the remaining scenarios.");
+  await waitFor(session, (state) => !state.busy);
+  assert.equal(await readFile(join(workspace, featurePath), "utf8"), second);
+  assert.equal((await session.diff()).scenarioApproved, false);
+  assert.equal(session.snapshot().requestedSkill, "write-e2e-scenarios");
+  assert.match(JSON.stringify(requests.at(-1)), /Review and approve/);
+  await session.approveScenarios((await session.diff()).digest);
+  assert.equal((await session.diff()).scenarioApproved, true);
 });
 
 test("allow all resolves pending review and permits subsequent flow and implementation without manual approval", async (t) => {

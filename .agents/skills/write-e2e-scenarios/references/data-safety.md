@@ -1,5 +1,7 @@
 # E2E data safety: E2E-owned data only
 
+The search/create/skip and exception procedures below govern live interactions and execution. They do not require a live record or a seed-data exception to draft a PRD-supported scenario that specifies an E2E-owned target. Record unverified setup and cleanup as prerequisites; before any live mutation apply the full procedure.
+
 **Default rule: automation never edits, updates or deletes data it did not create.** Seed data (existing non-E2E
 data) in the shared environment is read-only unless the scoped exception below receives approval under the host's applicable decision mode.
 A record being visible, or a change being restorable, is never permission to mutate it.

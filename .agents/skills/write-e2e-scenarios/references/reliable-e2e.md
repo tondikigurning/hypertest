@@ -4,7 +4,7 @@ Use the scenario-contract section before authoring/handoff, and the full referen
 
 ## Scenario contracts
 
-For each distinct branch, establish these facts from applicable evidence. Group scenarios sharing a setup/transition and reference the shared facts rather than replaying or copying them per scenario.
+For each distinct branch, identify these facts from applicable requirements and evidence, recording unknowns and their next actions. An active PRD can establish the expected business outcome for a scenario; it does not establish observed behavior, a working locator or safe execution. Group scenarios sharing a setup/transition and reference the shared facts rather than replaying or copying them per scenario.
 
 | Fact | Evidence needed |
 | --- | --- |
@@ -13,7 +13,7 @@ For each distinct branch, establish these facts from applicable evidence. Group 
 | Transition | Actual control scope/locator, input/action, completion/readiness signal and next state. Opening a form does not establish successful submission. |
 | Outcome | Consumer-visible assertion on that target, including persistence when promised, and what it does not establish. |
 
-Do not put selector mechanics into Gherkin. Preserve business preconditions and assertions while recording technical gaps in the handoff. A missing locator can remain a specific implementation gap when observed behavior supports the scenario; missing outcome evidence cannot be replaced by an invented expectation. For lifecycle-heavy setup, identify the first unverified transition that affects several branches. Prioritize investigating it once within scope rather than duplicating uncertain helpers.
+Do not put selector mechanics into Gherkin. Preserve business preconditions and assertions while recording technical gaps in the handoff. A missing locator or live outcome observation can remain a specific implementation or execution gap when the active PRD supports the expected scenario; never invent an unsupported outcome. For lifecycle-heavy setup, identify the first unverified transition that affects several branches. Prioritize investigating it once within scope rather than duplicating uncertain helpers.
 
 Read-only fixtures must fit the claim: an account with no saved views, a settled list with two pages, and a known no-match term are distinct prerequisites. Do not assume an environment will always have no E2E records. Prefer deterministic safely provisioned data where the scenario and authorization permit; otherwise disclose confirmed data limitations. Never fabricate emptiness or delete shared records to arrange a test.
 
