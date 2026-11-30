@@ -62,7 +62,14 @@ export async function startExplorationBrowser({ workspace, target, variables }, 
       // The named session retains the proxy and context options from open.
       await execFileAsync(
         process.execPath,
-        [cliScript(), `-s=${name}`, ...args, ...(args[0] === "open" ? [`--config=${configPath}`] : [])],
+        [
+          cliScript(),
+          `-s=${name}`,
+          ...args,
+          ...(args[0] === "open"
+            ? [`--config=${configPath}`, ...(process.env.QREX_CLI_BROWSER === "chromium" ? ["--browser=chromium"] : [])]
+            : []),
+        ],
         {
           cwd: workspace,
           timeout: 120000,

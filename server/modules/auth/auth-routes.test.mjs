@@ -7,6 +7,7 @@ import express from "express";
 import { closeDatabase, database } from "../../database.mjs";
 import { workspaceGithubCredentials, workspaceSessions, workspaceUsers } from "../results/schema.mjs";
 import { createAuthRouter } from "./auth-routes.mjs";
+import { createAuthorization } from "./authorization.mjs";
 import { createViewer } from "./identity-store.mjs";
 import { createMembersRouter } from "./members-routes.mjs";
 
@@ -15,6 +16,8 @@ test("local login, OAuth callback, logout and forced password change", async () 
   const priorKey = process.env.AGENT_ENCRYPTION_KEY;
   const priorPublicAccess = process.env.ALLOW_PUBLIC_ACCESS;
   const priorCallbackUrl = process.env.GITHUB_CALLBACK_URL;
+  const priorAllowedLogins = process.env.GITHUB_ALLOWED_LOGINS;
+  delete process.env.GITHUB_ALLOWED_LOGINS;
   process.env.AGENT_ENCRYPTION_KEY = randomBytes(32).toString("base64url");
   process.env.ALLOW_PUBLIC_ACCESS = "true";
   process.env.GITHUB_CALLBACK_URL = "https://demo.trycloudflare.com/api/auth/github/callback";
@@ -38,6 +41,7 @@ test("local login, OAuth callback, logout and forced password change", async () 
     }),
   );
   app.use("/api/members", createMembersRouter());
+  app.post("/api/local/run", createAuthorization(), (_req, res) => res.sendStatus(204));
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = `http://127.0.0.1:${server.address().port}`;
@@ -92,6 +96,13 @@ test("local login, OAuth callback, logout and forced password change", async () 
     assert.equal((await (await request("/api/auth/session", { headers: { cookie } })).json()).user, null);
     const start = await request("/api/auth/github");
     const oauthCookie = start.headers.get("set-cookie").split(";")[0];
+    process.env.GITHUB_ALLOWED_LOGINS = "someone-else";
+    const denied = await request(`/api/auth/github/callback?state=${state}&code=test`, {
+      headers: { cookie: oauthCookie },
+    });
+    assert.equal(denied.status, 403);
+    assert.match(await denied.text(), /Access denied/);
+    process.env.GITHUB_ALLOWED_LOGINS = viewer.username.toUpperCase();
     assert.equal(
       (
         await request(`/api/auth/github/callback?state=wrong&code=test`, { headers: { cookie: oauthCookie } })
@@ -110,6 +121,11 @@ test("local login, OAuth callback, logout and forced password change", async () 
       (await (await request("/api/auth/session", { headers: { cookie: githubCookie } })).json()).user.role,
       "engineer",
     );
+    process.env.GITHUB_ALLOWED_LOGINS = "someone-else";
+    assert.equal((await (await request("/api/auth/session", { headers: { cookie: githubCookie } })).json()).user, null);
+    assert.equal((await request("/api/members", { headers: { cookie: githubCookie } })).status, 401);
+    assert.equal((await post("/api/local/run", {}, githubCookie)).status, 401);
+    process.env.GITHUB_ALLOWED_LOGINS = viewer.username.toUpperCase();
     const repeatStart = await request("/api/auth/github");
     const repeatCookie = repeatStart.headers.get("set-cookie").split(";")[0];
     const repeat = await request(`/api/auth/github/callback?state=${state}&code=test`, {
@@ -173,6 +189,8 @@ test("local login, OAuth callback, logout and forced password change", async () 
     else process.env.ALLOW_PUBLIC_ACCESS = priorPublicAccess;
     if (priorCallbackUrl === undefined) delete process.env.GITHUB_CALLBACK_URL;
     else process.env.GITHUB_CALLBACK_URL = priorCallbackUrl;
+    if (priorAllowedLogins === undefined) delete process.env.GITHUB_ALLOWED_LOGINS;
+    else process.env.GITHUB_ALLOWED_LOGINS = priorAllowedLogins;
     await closeDatabase();
   }
 });

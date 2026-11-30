@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { networkInterfaces } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
@@ -26,7 +27,12 @@ test("Docker generates, collects and executes one new draft with isolated eviden
     res.writeHead(200, { "content-type": "text/html" });
     res.end("<h1>Q-Rex runner fixture</h1>");
   });
-  fixture.listen(0, "127.0.0.1");
+  const containerSmoke = process.env.QREX_SMOKE_CONTAINER === "1";
+  const containerAddress = Object.values(networkInterfaces())
+    .flat()
+    .find((entry) => entry?.family === "IPv4" && !entry.internal)?.address;
+  if (containerSmoke && !containerAddress) throw new Error("No container network address for the local fixture.");
+  fixture.listen(0, containerSmoke ? "0.0.0.0" : "127.0.0.1");
   await once(fixture, "listening");
   let run;
   t.after(async () => {
@@ -41,10 +47,10 @@ test("Docker generates, collects and executes one new draft with isolated eviden
   const files = {
     "e2e/tests/bdd/features/q-rex-smoke/local.feature":
       "Feature: Q-Rex runner fixture\n  @TEN_QRX_SMO_E2E_001 @flow:SMOKE\n  Scenario: Read a local fixture\n    Given the isolated local fixture is open\n    Then the isolated local fixture is visible\n",
-    "e2e/tests/bdd/steps/q-rex-smoke.steps.ts": `import { expect, test as base } from '@playwright/test';
-import { createBdd } from 'playwright-bdd';
+    "e2e/tests/bdd/steps/q-rex-smoke.steps.ts": `import { expect } from '@playwright/test';
+import { createBdd, test as base } from 'playwright-bdd';
 import { startLivePreview } from '../fixtures/live-preview';
-const test = base.extend<{ livePreview: void }>({
+export const test = base.extend<{ livePreview: void }>({
   livePreview: [async ({ context }, use) => {
     const stop = await startLivePreview(context);
     try { await use(); } finally { await stop(); }
@@ -80,7 +86,7 @@ export default defineConfig({
   run = await startIsolatedDraftRun({
     workspace,
     scenarioId: "TEN_QRX_SMO_E2E_001",
-    target: `http://host.docker.internal:${fixture.address().port}`,
+    target: `http://${containerSmoke ? containerAddress : "host.docker.internal"}:${fixture.address().port}`,
     variables: { E2E_USERNAME: "synthetic-fixture-user", E2E_PASSWORD: "synthetic-fixture-password" },
     baseCommit,
     patch: await workspaceDiff(workspace, baseCommit),

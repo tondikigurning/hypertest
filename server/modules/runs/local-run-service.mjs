@@ -80,6 +80,7 @@ export function createLocalRunService({
   evidenceUploadTimeoutMs = 60_000,
   maxRuntimeMs,
   safeProcessEnvironment = false,
+  logError = (details) => process.stderr.write(`Local runner failed ${JSON.stringify(details)}\n`),
   onFinished = async () => {},
   resultStore,
 } = {}) {
@@ -316,7 +317,11 @@ export function createLocalRunService({
           run.error = "Test execution finished, but results could not be saved to PostgreSQL.";
         }
       }
-    } catch {
+    } catch (error) {
+      // Exception messages and paths can contain credentials or other sensitive data.
+      const knownCodes = new Set(["MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND", "ENOENT", "EACCES", "EPERM", "ENOSPC"]);
+      const code = knownCodes.has(error?.code) ? error.code : "UNKNOWN";
+      logError({ stage: run.stage, code, runId: run.id });
       run.error = "The local runner could not complete.";
     } finally {
       clearTimeout(run.timeoutTimer);

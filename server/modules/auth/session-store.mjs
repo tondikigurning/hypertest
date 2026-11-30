@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { database } from "../../database.mjs";
 import { workspaceSessions, workspaceUsers } from "../results/schema.mjs";
+import { githubLoginAllowed } from "./github-allowlist.mjs";
 
 const sessionLifetimeMs = 8 * 60 * 60 * 1000;
 
@@ -36,7 +37,7 @@ export async function findWorkspaceSession(token, db = database()) {
       ),
     )
     .limit(1);
-  return row;
+  return row?.role === "engineer" && !githubLoginAllowed(row.displayName) ? undefined : row;
 }
 
 export async function revokeWorkspaceSession(token, db = database()) {

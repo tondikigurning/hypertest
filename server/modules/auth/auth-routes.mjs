@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import express, { Router } from "express";
+import { githubLoginAllowed } from "./github-allowlist.mjs";
 import { createGithubOAuth } from "./github-oauth.mjs";
 import { changeViewerPassword, loginViewer, saveGithubIdentity } from "./identity-store.mjs";
 import { requireLocalSameOrigin } from "./request-guard.mjs";
@@ -171,6 +172,8 @@ export function createAuthRouter({
     let stage = "token_exchange";
     try {
       const identity = await oauthFactory().exchange(req.query.code, verifier);
+      if (!githubLoginAllowed(identity.displayName))
+        return res.status(403).send("Access denied: this GitHub account is not authorized.");
       stage = "identity_save";
       const user = await saveGithubIdentity(identity);
       stage = "session_create";

@@ -280,6 +280,11 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
   const digest = await sandboxImageKey(baseCommit);
   const image = `hypertest-agent-sandbox:${digest.slice(0, 16)}`;
   const targetPort = Number(targetUrl.port || (targetUrl.protocol === "https:" ? 443 : 80));
+  const sandboxUid = process.env.QREX_SANDBOX_UID;
+  const sandboxGid = process.env.QREX_SANDBOX_GID;
+  if ((sandboxUid || sandboxGid) && (!/^[1-9]\d*$/.test(sandboxUid || "") || !/^[1-9]\d*$/.test(sandboxGid || "")))
+    throw new Error("The sandbox user and group must both be positive numeric IDs.");
+  const sandboxIdentity = sandboxUid ? `uid=${sandboxUid},gid=${sandboxGid},mode=0700` : "";
   const artifactRoot = await mkdtemp(join(tmpdir(), "automation-agent-draft-run-"));
   await mkdir(join(artifactRoot, "tmp"));
   let networkCreated = false;
@@ -401,12 +406,13 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       "--read-only",
       "--cap-drop=ALL",
       "--security-opt=no-new-privileges",
+      ...(sandboxUid ? ["--user", `${sandboxUid}:${sandboxGid}`] : []),
       "--tmpfs",
-      "/tmp:rw,nosuid,nodev,size=512m",
+      `/tmp:rw,nosuid,nodev,size=512m${sandboxIdentity ? `,${sandboxIdentity}` : ""}`,
       "--mount",
       `type=bind,source=${normalizeDockerPath(join(artifactRoot, "draft"))},target=/snapshot,readonly`,
       "--tmpfs",
-      "/draft:rw,nosuid,nodev,size=1g",
+      `/draft:rw,nosuid,nodev,size=1g${sandboxIdentity ? `,${sandboxIdentity}` : ""}`,
       "--mount",
       `type=bind,source=${normalizeDockerPath(join(artifactRoot, "tmp"))},target=/run-data`,
       "--env",
@@ -416,7 +422,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       "--env",
       "TMP=/run-data",
       "--env",
-      "PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright",
+      "PLAYWRIGHT_BROWSERS_PATH=/ms-playwright",
       "--env",
       "XDG_CACHE_HOME=/tmp/.cache",
       "--env",

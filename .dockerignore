@@ -1,5 +1,13 @@
-.git
 **/.git
+!.git
+.git/*
+!.git/HEAD
+!.git/packed-refs
+!.git/refs
+!.git/refs/**
+!.git/objects
+!.git/objects/**
+.git/objects/info/alternates
 node_modules
 **/node_modules
 dist

@@ -37,3 +37,32 @@ test("local runner passes selected variables without exposing server credentials
     else process.env.GITHUB_CLIENT_SECRET = previous;
   }
 });
+
+test("unexpected runner errors log their stage and code without sensitive details", async () => {
+  const logged = [];
+  let finish;
+  const finished = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const service = createLocalRunService({
+    logError: (details) => logged.push(details),
+    fingerprint: () => {
+      throw Object.assign(new Error("sensitive fixture password"), { code: "MODULE_NOT_FOUND" });
+    },
+    onFinished: async () => finish(),
+  });
+  try {
+    service.start(
+      { selection: { kind: "scenario", scenarioId: "fixture" }, ids: ["fixture"], files: ["fixture.feature"] },
+      {},
+    );
+    await finished;
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(service.publicRun().error, "The local runner could not complete.");
+    assert.match(JSON.stringify(logged), /generating/);
+    assert.match(JSON.stringify(logged), /MODULE_NOT_FOUND/);
+    assert.doesNotMatch(JSON.stringify(logged), /sensitive fixture password/);
+  } finally {
+    service.dispose();
+  }
+});
