@@ -29,6 +29,41 @@ function validState(actual, expected) {
     return false;
   return timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
 }
+function databaseErrorMetadata(error) {
+  const metadata = [];
+  let current = error;
+  for (let depth = 0; depth < 3 && current && typeof current === "object"; depth += 1) {
+    const fields = { depth };
+    for (const key of ["code", "constraint", "column", "detail"]) {
+      const value = current[key];
+      if (typeof value === "string" && value) {
+        fields[key] =
+          key === "detail"
+            ? value.replace(/\b(?:gh[oprsu]_[A-Za-z0-9_]+|v1\.[A-Za-z0-9_.-]+)\b/g, "[REDACTED]")
+            : value;
+      }
+    }
+    if (typeof current.name === "string") fields.category = current.name;
+    if (Object.keys(fields).length > 1) metadata.push(fields);
+    current = current.cause;
+  }
+  return metadata.length ? metadata : undefined;
+}
+function safeIdentityFailure(error) {
+  const messages = new Set([
+    "Invalid GitHub identity.",
+    "Account unavailable.",
+    "Configure AGENT_ENCRYPTION_KEY before saving provider API keys.",
+    "AGENT_ENCRYPTION_KEY must be a base64-encoded 32-byte key.",
+    "Enter a provider API key.",
+  ]);
+  let current = error;
+  for (let depth = 0; depth < 3 && current && typeof current === "object"; depth += 1) {
+    if (typeof current.message === "string" && messages.has(current.message)) return current.message;
+    current = current.cause;
+  }
+  return undefined;
+}
 function throttle(key) {
   const now = Date.now();
   for (const [address, record] of attempts) if (record.until <= now) attempts.delete(address);
@@ -148,11 +183,16 @@ export function createAuthRouter({
           : error instanceof Error
             ? error.name
             : "unknown";
+      const reason = stage === "identity_save" ? safeIdentityFailure(error) : undefined;
       // biome-ignore lint/suspicious/noConsole: OAuth callback failures must be visible in server logs.
       console.error("[auth.github.callback]", {
         stage: error?.stage || stage,
         category,
         ...(Number.isInteger(error?.status) ? { status: error.status } : {}),
+        ...(stage === "identity_save" || stage === "session_create"
+          ? { database: databaseErrorMetadata(error) || [] }
+          : {}),
+        ...(reason ? { reason } : {}),
       });
       return res.redirect("/auth/login?error=github");
     }
