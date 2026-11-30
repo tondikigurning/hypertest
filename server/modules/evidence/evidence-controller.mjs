@@ -5,7 +5,7 @@ import {
   parseR2EvidenceLocation,
   r2EvidencePrefix,
 } from "../../../packages/internal/test-utils/src/export/r2-client.mjs";
-import { isLocalRequest } from "../../shared/local-request.mjs";
+import { isAllowedRequest } from "../../shared/local-request.mjs";
 import { catalogStore } from "../catalog/catalog-store.mjs";
 import { resultStore } from "../results/result-store.mjs";
 import { createLocalRunService } from "../runs/local-run-service.mjs";
@@ -23,7 +23,7 @@ export function createEvidenceHandler({
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify({ error }));
     };
-    if (!isLocalRequest(req) || req.method !== "GET") return fail(403, "Local requests only.");
+    if (!isAllowedRequest(req) || req.method !== "GET") return fail(403, "Local requests only.");
     const url = new URL(req.url, "http://localhost");
     const environment = url.searchParams.get("environment");
     if (!environment || !environments.some((item) => item.id === environment))

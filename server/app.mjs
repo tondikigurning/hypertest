@@ -9,9 +9,11 @@ import { createMembersRouter } from "./modules/auth/members-routes.mjs";
 import { createCatalogRouter } from "./modules/catalog/catalog-routes.mjs";
 import { createEvidenceRouter } from "./modules/evidence/evidence-routes.mjs";
 import { createRunRouter } from "./modules/runs/run-routes.mjs";
+import { publicAccessEnabled } from "./shared/local-request.mjs";
 
 export function createApp({ catalogHandler, evidenceHandler, resolveAgentIdentity } = {}) {
   const app = express();
+  if (publicAccessEnabled()) app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
   app.use("/api/auth", createAuthRouter());

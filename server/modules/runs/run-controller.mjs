@@ -1,7 +1,7 @@
 import { createReadStream, realpathSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { isAllowedWebHost } from "../../shared/local-request.mjs";
+import { isAllowedRequest, isSameOrigin } from "../../shared/local-request.mjs";
 import { automationCatalog, scenarioCatalog } from "../catalog/scenario-catalog.mjs";
 import { resultStore } from "../results/result-store.mjs";
 import { createLocalRunService } from "./local-run-service.mjs";
@@ -55,7 +55,7 @@ export function getCurrentRunSnapshot() {
 
 export function cancelRun(req, res) {
   const url = new URL(req.url, "http://localhost");
-  if (req.headers.origin !== `http://${req.headers.host}`) return json(res, 403, { error: "Local requests only." });
+  if (!isAllowedRequest(req) || !isSameOrigin(req)) return json(res, 403, { error: "Local requests only." });
   if (!service.active() || !service.matches(url.searchParams.get("run")))
     return json(res, 409, { error: "This run is no longer active." });
   if (service.publicRun().executionDone)
@@ -97,8 +97,7 @@ export async function sendLiveFrame(frame, req, res) {
 }
 
 export function startRun(req, res) {
-  if (req.headers.origin !== `http://${req.headers.host}` || !isAllowedWebHost(req.headers.host))
-    return json(res, 403, { error: "Local requests only." });
+  if (!isAllowedRequest(req) || !isSameOrigin(req)) return json(res, 403, { error: "Local requests only." });
   if (service.active()) return json(res, 409, { error: "A run is already in progress." });
   let body = "";
   req.on("data", (chunk) => {

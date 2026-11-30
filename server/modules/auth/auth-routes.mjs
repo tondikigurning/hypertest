@@ -62,11 +62,10 @@ export function createAuthRouter({
   });
   router.post("/login", async (req, res, next) => {
     try {
-      if (!throttle(req.socket.remoteAddress))
-        return res.status(429).json({ error: "Too many attempts. Try again later." });
+      if (!throttle(req.ip)) return res.status(429).json({ error: "Too many attempts. Try again later." });
       const result = await loginViewer(req.body?.username, req.body?.password);
       if (!result) return res.status(401).json({ error: "Invalid username or password." });
-      attempts.delete(req.socket.remoteAddress);
+      attempts.delete(req.ip);
       await revokeWorkspaceSession(cookies(req)[sessionCookie]);
       res.cookie(
         sessionCookie,

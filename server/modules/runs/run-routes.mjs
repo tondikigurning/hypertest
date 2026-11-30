@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { isLocalRequest } from "../../shared/local-request.mjs";
+import { isAllowedRequest } from "../../shared/local-request.mjs";
 import { cancelRun, getLiveFrame, getRun, getRunConfig, getRunEvidence, startRun } from "./run-controller.mjs";
 
 function localOnly(req, res, next) {
-  if (!isLocalRequest(req)) {
+  if (!isAllowedRequest(req)) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(403).json({ error: "Local requests only." });
   }

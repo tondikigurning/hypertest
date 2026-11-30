@@ -34,3 +34,25 @@ test("GitHub OAuth binds PKCE and validates the provider identity", async () => 
     }),
   );
 });
+
+test("public OAuth callbacks require explicit access and HTTPS", () => {
+  const previous = process.env.ALLOW_PUBLIC_ACCESS;
+  const options = {
+    clientId: "x",
+    clientSecret: "x",
+    callbackUrl: "https://demo.trycloudflare.com/api/auth/github/callback",
+  };
+  try {
+    process.env.ALLOW_PUBLIC_ACCESS = "true";
+    assert.doesNotThrow(() => createGithubOAuth(options));
+    assert.throws(() =>
+      createGithubOAuth({ ...options, callbackUrl: "http://demo.trycloudflare.com/api/auth/github/callback" }),
+    );
+    assert.throws(() =>
+      createGithubOAuth({ ...options, callbackUrl: "https://user@demo.trycloudflare.com/api/auth/github/callback" }),
+    );
+  } finally {
+    if (previous === undefined) delete process.env.ALLOW_PUBLIC_ACCESS;
+    else process.env.ALLOW_PUBLIC_ACCESS = previous;
+  }
+});

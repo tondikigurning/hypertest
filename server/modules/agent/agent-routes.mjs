@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { Router } from "express";
 import { database } from "../../database.mjs";
-import { isLocalRequest } from "../../shared/local-request.mjs";
+import { isAllowedRequest, isSameOrigin } from "../../shared/local-request.mjs";
 import { workspaceUsers } from "../results/schema.mjs";
 import { resolveAgentEnvironment, sendRunEvidence } from "../runs/run-controller.mjs";
 import { initializeAgentEncryption, isAgentEncryptionConfigured } from "./agent-crypto.mjs";
@@ -133,7 +133,7 @@ export function createAgentRouter({
   const router = Router();
   router.use((req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!isLocalRequest(req) || (req.method !== "GET" && req.headers.origin !== `http://${req.headers.host}`)) {
+    if (!isAllowedRequest(req) || (!["GET", "HEAD"].includes(req.method) && !isSameOrigin(req))) {
       return res.status(403).json({ error: "Local requests only." });
     }
     return next();

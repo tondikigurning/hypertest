@@ -1,15 +1,20 @@
 import { createHash, randomBytes } from "node:crypto";
+import { publicAccessEnabled } from "../../shared/local-request.mjs";
 
 export function createGithubOAuth({ clientId, clientSecret, callbackUrl, request = fetch }) {
   const callback = new URL(callbackUrl);
   if (
-    callback.protocol !== "http:" ||
-    !["localhost", "127.0.0.1"].includes(callback.hostname) ||
+    !(
+      (callback.protocol === "http:" && ["localhost", "127.0.0.1"].includes(callback.hostname)) ||
+      (publicAccessEnabled() && callback.protocol === "https:")
+    ) ||
+    callback.username ||
+    callback.password ||
     callback.pathname !== "/api/auth/github/callback" ||
     callback.search ||
     callback.hash
   ) {
-    throw new Error("GitHub OAuth callback must be the configured loopback callback URL.");
+    throw new Error("GitHub OAuth callback must be a loopback HTTP URL or an enabled public HTTPS URL.");
   }
   if (!clientId || !clientSecret) throw new Error("GitHub OAuth is not configured.");
   return {
