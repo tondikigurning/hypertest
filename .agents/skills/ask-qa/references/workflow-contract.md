@@ -40,7 +40,7 @@ Terminal: read the current `ENV` in `e2e/.env.local` when selecting a tenant tar
 | PRD complete | Apply `write-e2e-scenarios` to the same menu using its active PRD, answers and observations. Flow confirmation still applies. |
 | Flows confirmed | Author scenarios under `write-e2e-scenarios`; flow confirmation does not approve them. |
 | Scenario batch approved | Check/record the actual decision against current sources. In a terminal full-pipeline request, implement and check the approved group before writing the next group when early feedback can change their shared code. Return to the remaining groups automatically and keep their planned scope. In Q-Rex, finish scenario-only reviews before implementation while cumulative approval applies. |
-| Implementation/checks incomplete | Continue supported authorized work or evidence-based diagnosis. Retain unavailable checks as pending; unchanged successful checks need no repeat without a new reason. |
+| Implementation/checks incomplete | Continue the code skill's live verification plan when authorized and available. Resume at the first unfinished check or shared failure. Retain unavailable checks as pending and reuse unchanged results. |
 | Scope and feasible checks complete | Report completion/external blockers; do not restart phases, choose another target or publish. |
 
 Apply specialists in this conversation (Q-Rex: `use_skill`); a missing skill is a precise prerequisite to report. Manual review requests end the turn. On terminal acceptance, verify/record the decision first, then continue already authorized work in that same turn; acceptance alone does not expand a single-phase request. Q-Rex manual native PRD acceptance still requires reporting and stopping; the next `continue` selects scenarios. Automatic mode follows its gates below.
@@ -93,7 +93,7 @@ Keep confirmed inventory and PRD/actual gaps in [.flows.md](../../write-e2e-scen
 | `written` | Confirmed scope authored; no review or execution implied |
 | `approved` | Current scenario snapshot accepted under actual host mode |
 | `implemented` | Steps/bindings plus successful collection and types |
-| `verified` | Every required scenario passed in the intended environment |
+| `verified` | Every required eligible instance passed on its first attempt against the applicable final code, data prerequisites and intended environment |
 | `fixme` | Product defect with real `@fixme @ref:<ticket>`, reported individually |
 | `legacy` | Pre-existing scenario awaiting coverage assessment |
 | `obsolete` | Retired journey with permanently reserved identity |
@@ -102,4 +102,4 @@ Q-Rex completes feasible code and the code skill's [exact draft handoff](../../w
 
 External results advance only matching current revision/complete patch, exact scenario selection, commands/results and intended environment. Bare “passed”, historical/stale reports or passing subsets are insufficient. Record their source and invalidate affected results after source changes. Finish useful work with pending checks rather than claiming verification.
 
-Completion reports distinguish code, bindings/collection, types, actual execution and upload; retain failures, skips, quarantine, mocks and unavailable checks. Generation/catalog/build success is not a scenario pass; verified batches do not prove full business coverage.
+Completion reports distinguish code, offline checks, live outcomes and upload. Count required eligible skipped, blocked and unrun instances in the live denominator. List approved exclusions such as confirmed product defects with their evidence and impact on scope. A test failure or unavailable check cannot become an exclusion to raise the pass rate. Treat mocked results according to the reviewed coverage.

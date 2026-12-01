@@ -14,6 +14,6 @@ For each supported state change, submit the operation and assert its resulting b
 
 ## Review a batch
 
-Use one mapping in the [batch handoff](flow-registry.md#implementation-handoff). Identify the affected requirement or observed branch, exact feature and scenario instance, asserted outcome or gap, and next action. Include relevant shared contracts, evidence IDs and limits on roles, locators, setup, cleanup, mocks or execution. A tag or shared reference counts only when the scenario exercises its assertion. Group items that share the same evidence or limitation.
+Use one mapping in the [batch handoff](flow-registry.md#implementation-handoff). Identify the affected requirement or branch, exact scenario instance, asserted outcome or gap, and next action. Group callers of an unverified shared setup or transition with its evidence and a candidate scenario that can exercise it early. Include relevant role, data, locator, cleanup, mock or execution limits in that mapping. A tag or shared reference counts only when the scenario exercises its assertion.
 
 For review, summarize the changed outcomes and gaps, show the exact feature changes, and identify the scope, snapshot and next action. Use the shared contract's approval gate. In terminal, record its actual decision against the same bytes. Q-Rex uses show_diff and the native review. Reuse the mapping and diff instead of pasting Gherkin or repeating the inventory in chat.

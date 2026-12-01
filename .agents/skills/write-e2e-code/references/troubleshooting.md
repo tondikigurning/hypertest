@@ -2,6 +2,8 @@
 
 Symptoms are leads, not established causes. First use [failure diagnosis](../../write-e2e-scenarios/references/reliable-e2e.md#diagnose-before-retrying); inspect the actual contract and failing phase before applying a correction.
 
+For terminal runs, use the first failing Playwright step, call log and available private HTML report/trace. For explorer runs, inspect available per-run step events and test error before using the result JSON, which can reduce errors to `Scenario failed.` Q-Rex draft results identify the first failed step where available. If the error is insufficient, inspect only that transition with supported browser tooling, or request exact private diagnostics for the matching snapshot through the external handoff.
+
 | Symptom | Evidence to check | Supported correction |
 | --- | --- | --- |
 | Step not found | Exact feature text/parameter format, binding imports and configured paths | Match the contract and register the actual path; collect the exact selection. |

@@ -8,7 +8,7 @@ For each distinct branch, identify these facts from applicable requirements and 
 
 | Fact | Evidence needed |
 | --- | --- |
-| Prerequisite | Role, state, safe data availability and supported provisioning path. Distinguish confirmed absence from not yet loaded/inaccessible. |
+| Prerequisite | Role, state, safe data availability, provisioning and restoration/cleanup, including shared settings affected by owned-record changes. Distinguish confirmed absence from not yet loaded/inaccessible. |
 | Target | How the exact record/reference is identified; ownership for mutations, collision handling and cleanup limits. A historical identity or an E2E search match alone is insufficient. |
 | Transition | Actual control scope/locator, input/action, completion/readiness signal and next state. Opening a form does not establish successful submission. |
 | Outcome | Consumer-visible assertion on that target, including persistence when promised, and what it does not establish. |
@@ -34,9 +34,9 @@ Negative assertions need a completed causal action: observing an old empty list 
 
 ## Diagnose before retrying
 
-1. Identify the exact source/patch and scenario instance, environment, first failing phase (authentication, setup, action, assertion or cleanup), and first failing control/transition. Recover full assertion, call log, error context and trace when supported. The repository evidence JSON truncates messages, deduplicates IDs and can lose retry information; use full Playwright reports for diagnosis and selection accounting. Protect private artifacts.
-2. Separate observed facts from hypotheses. Check locator resolution/semantics, application readiness, criteria/target identity, prerequisite provisioning and application/service response. A visibility timeout alone does not identify any one of these causes. If no evidence distinguishes them, retain an unresolved failure and name the missing diagnostic.
-3. Make the smallest supported correction at the responsible shared boundary, inspect callers, and check an affected representative plus a consequential alternate before broad propagation. Synthetic delayed-render/reset fixtures can verify a reproduced timing or locator defect without tenant access; they do not verify backend behavior. Do not add tests that merely repeat instruction text.
+1. Match results to the source/patch, environment and exact scenario instances. Find the first failed step and phase (authentication, setup, action, assertion or cleanup). Group identical failure signatures by shared transition. Use supported diagnostics and keep artifacts private. See [troubleshooting](../../write-e2e-code/references/troubleshooting.md) for where to start when reports differ.
+2. Check locator resolution, readiness, data/target identity and the application response. Confirm a product defect only when a focused browser reproduction or equivalent runtime evidence shows the app violates a sourced expectation under equivalent role, data, state and environment. Verify the intended action happened, or that the app itself prevented it despite valid prerequisites. A locator timeout or failed setup alone leaves the cause unresolved.
+3. Correct the earliest shared cause, inspect affected callers and recheck one representative before diagnosing later steps. Check a consequential alternate if it exercises a different transition. A synthetic reproduction can verify a timing or locator correction and leaves live integration pending.
 4. After a material fix, rerun the affected safe selection with first-attempt outcomes visible. After narrow checks pass, run the complete eligible scope; repeat a safe selection when needed to assess demonstrated flakiness. Do not loop until green. After the same failure recurs without a new discriminating observation, stop repeating that experiment, preserve diagnostics and continue independent work or hand off its blocker.
 
 Retry only safe observations. An uncertain mutation must first be reconciled against its exact target before any resubmission or cleanup; duplicate handling follows data safety. Do not auto-reload around a failure unless recovery is the reviewed behavior. Product defects need sourced expectations and the real-ticket workflow, not weaker assertions, new mocks or opportunistic quarantine.

@@ -15,6 +15,8 @@ Inventory exact feature paths/scenario instances across the requested menu/files
 
 Apply the shared contract's **Check for questions** to unresolved scenario intent, exact selection, safe data and execution constraints; reuse applicable answers and evidence from earlier phases.
 
+For an implementation request, plan live verification in the same session unless the user limits the work to code or offline checks. Identify the target, runnable selection and applicable execution permissions early. Reuse existing authorizations and inspect setup and data safety before any run.
+
 | Source/intent | Decision |
 | --- | --- |
 | New or changed scenario intent | Require acceptance of the current exact snapshot/scope. |
@@ -28,9 +30,9 @@ Apply the host review gate in the shared contract. In terminal, first record exp
 
 Inspect affected feature contracts and relevant `steps/_shared/`, module steps/POMs/COMs, fixtures, utilities and callers. Follow `@ref:TEN_COM_*` masters and [test organization](../../../docs/automation/test-organization.md) for nested ownership. Use known paths and scoped searches before broad discovery. Map scenarios to shared bindings and components once, then inspect additional bodies or callers only when an affected contract requires them.
 
-Apply [reliable E2E contracts and interactions](../write-e2e-scenarios/references/reliable-e2e.md). Group eligible scenarios by shared setup/transition; implement/check a representative path and consequential alternate early, then complete every remaining scenario. Each scenario establishes its own prerequisites and exact target independently of execution order.
+Apply [reliable E2E contracts and interactions](../write-e2e-scenarios/references/reliable-e2e.md). From the existing scenario map, group scenarios by shared setup or UI transition. Start with the unverified path that affects the most scenarios. Implement one representative that exercises that path through its assertion and cleanup. Run it as soon as it is independently runnable and authorized, before extending the path across the batch. Include a consequential alternate when it uses a different transition. Small batches may use their first complete run for this feedback. Each scenario has independent setup and an exact target.
 
-Reuse verified locator evidence/code applicable to the target, page, role and state. Gherkin, bare `eNN` and assumed roles do not verify selectors. For a missing/contradicted locator use [host browser capabilities](../write-e2e-scenarios/references/playwright-cli-exploration.md) for that gap only, with fresh refs after navigation/rerender. Q-Rex lacks arbitrary DOM eval/attribute inspection; use supported alternatives and retain unresolved locator-dependent code as incomplete. Missing live access blocks only work needing missing evidence.
+For new or changed critical controls, verify the actual locator's scope and uniqueness in the relevant state, including opened pickers, dialogs and post-submit screens. Reuse applicable verified code or browser evidence. When evidence is missing or contradicted, use [host browser capabilities](../write-e2e-scenarios/references/playwright-cli-exploration.md) for that gap only. A blocked probe leaves a specific locator gap. Keep code that depends on an unverified assumption as draft and continue independent paths.
 
 ## 3. Implement the contract
 
@@ -41,19 +43,17 @@ Reuse verified locator evidence/code applicable to the target, page, role and st
 
 ## 4. Validate the exact selection
 
-Use offline preflight for bindings, types and exact collection. Inspect the selected setup and [execution instructions](../ask-qa/references/testing-operations.md) before live runs. Preflight and root typecheck serve different scopes.
+Use offline preflight to check bindings, E2E types and exact collection. Inspect the selected setup and [execution instructions](../ask-qa/references/testing-operations.md) before running. Reuse matching preflight results and skip duplicate checks on unchanged inputs.
 
 | Host | Verification |
 | --- | --- |
-| Terminal | Run `pnpm --filter e2e preflight <scenario-id> [<scenario-id> ...]` after the first shared code change and on the complete selection. Compare collected instances with the reviewed paths/examples. Then run the targeted browser checks after inspecting setup, target and data safety. Use full Playwright diagnostics; evidence JSON may truncate/deduplicate failures. |
-| Q-Rex | Use `check_draft` for isolated types, bindings and collection of the reviewed IDs, then `run_draft_scenario` for one uniquely identified approved/implemented scenario with E2E-owned data, browser Variables and separate explicit data-safety approval. If the Docker check is unavailable, retain checks as pending. Isolated results/artifacts remain temporary. |
+| Terminal | Run `pnpm --filter e2e preflight <scenario-id> [<scenario-id> ...]` on the first runnable selection and on the final scope when relevant inputs or selection change. Compare collected instances with the reviewed paths/examples. Run the planned browser selection and use the full private Playwright diagnostics. |
+| Q-Rex | Use `check_draft` for offline checks. Use `run_draft_scenario` for one uniquely identified approved and implemented scenario at a time with E2E-owned data, browser Variables and separate native data-safety approval. Prioritize shared-path checks. Complete the remaining eligible selection with supported runs or one exact external batch handoff if local completion is infeasible. Draft outcomes are temporary. |
 
-When authorized, run the representative path and consequential alternate before reusing shared code broadly. For a small group, verify the whole selection together. Apply [diagnosis before retrying](../write-e2e-scenarios/references/reliable-e2e.md#diagnose-before-retrying) and look up only relevant [troubleshooting](references/troubleshooting.md). Verify the full eligible selection and affected shared callers after changes. Retain per-instance first attempts, retries, skips, blockers and unrun cases.
+When live execution is authorized and available, continue from the early run through diagnosis, repair and full verification in the same session. After a failure, use [diagnosis before retrying](../write-e2e-scenarios/references/reliable-e2e.md#diagnose-before-retrying) to fix the earliest shared cause. Rerun a representative before spending time on dependent failures. Once the shared paths pass, verify every required eligible instance and affected shared caller against the final implementation. If authorization, data or runner access blocks any part, retain its exact scope, reason and next action.
 
 ## 5. Save evidence and report
 
 Update affected exploration evidence/handoffs and the continuation entry in place, preserving original dates, stable IDs and unrelated work. Reference contracts/evidence rather than copying logs or features; `.flows.md` keeps inventory and PRD/actual gaps only.
 
-Report compact groups only when evidence is identical, retaining each exact scenario identity/path, requirement, code/binding/locator gaps, collection, types, execution source and distinct failure/blocker/next action. List material files, shared helpers, fixture/mock/path wiring, data-value alignment and actual/pending commands. Separate mocked UI from real integration, execution from upload and first attempts from retries.
-
-`implemented` requires successful bindings/collection and types; `verified` requires every required scenario passing in the intended environment. Q-Rex reports **implementation draft; checks pending**, retaining `approved` for approved changed batches until those checks exist and unknown historical review for baseline cases. Supply branch/base, complete patch/snapshot identity, exact files/instances, approval/baseline evidence, safe selection, intended environment and pending commands. External results count only for matching current source and complete scope; explorer-checkout results do not verify an unmerged draft. Invalidate affected results after changes and report every unverified remainder without another question merely to report unavailable checks.
+Report the first-attempt pass count over the exact required eligible instances. Keep retries, skips, blocked and unrun cases visible. Group identical failures with their affected IDs and the evidence for the first failing transition. Use the shared contract's completion states. Report **implementation draft; checks pending** when offline checks are missing. If they pass, report **implemented** and state the actual live failures or pending checks. For an external handoff supply branch/base, matching patch/snapshot, exact instances and commands, intended environment, existing approvals and pending data-safety decisions. Invalidate affected results after relevant changes.
