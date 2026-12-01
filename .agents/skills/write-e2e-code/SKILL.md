@@ -47,8 +47,8 @@ Inspect package scripts, invoked runner and config before choosing commands; reu
 
 | Host | Verification |
 | --- | --- |
-| Terminal | Binding generation, exact collection, scoped types and targeted execution after inspecting setup/steps/POMs/tags, current target/data and data safety. Use full Playwright diagnostics; evidence JSON may truncate/deduplicate failures. |
-| Q-Rex | Source/binding inspection and `run_draft_scenario` for one uniquely identified approved/implemented scenario with E2E-owned data, browser Variables and separate explicit data-safety approval. Standalone collection/types are unavailable; no shell/browser workaround. Isolated results/artifacts remain temporary. |
+| Terminal | Run `pnpm --filter e2e preflight <scenario-id> [<scenario-id> ...]` after the first shared code change and on the complete selection. Compare collected instances with the reviewed paths/examples. Then run the targeted browser checks after inspecting setup, target and data safety. Use full Playwright diagnostics; evidence JSON may truncate/deduplicate failures. |
+| Q-Rex | Use `check_draft` for isolated types, bindings and collection of the reviewed IDs, then `run_draft_scenario` for one uniquely identified approved/implemented scenario with E2E-owned data, browser Variables and separate explicit data-safety approval. If the Docker check is unavailable, retain checks as pending. Isolated results/artifacts remain temporary. |
 
 When safe and authorized, run the representative shared path and consequential alternate before broad propagation if that early feedback can change the implementation; when the exact eligible selection is already small, its final run can serve this purpose. At the first failure apply [diagnosis before retrying](../write-e2e-scenarios/references/reliable-e2e.md#diagnose-before-retrying); consult [troubleshooting](references/troubleshooting.md) only for matching symptoms. Correct only evidenced causes and rerun the affected path before broader checks. Retry an unchanged failure only for a concrete transient hypothesis with safe side effects; reconcile an uncertain mutation before resubmitting.
 

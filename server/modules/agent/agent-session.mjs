@@ -17,7 +17,7 @@ import {
   createAgentLanguageModel,
   getAgentModelContextWindow,
 } from "./agent-provider.mjs";
-import { startIsolatedDraftRun as createDraftRun } from "./agent-sandbox.mjs";
+import { checkIsolatedDraft, startIsolatedDraftRun as createDraftRun } from "./agent-sandbox.mjs";
 import { agentSkillNames, agentWorkflowInstructions } from "./agent-skills.mjs";
 import { getProviderCredential, isModelVerified, recordAgentUsage } from "./agent-store.mjs";
 import { createAgentTools, safeWorkspacePath } from "./agent-tools.mjs";
@@ -63,6 +63,7 @@ const toolActivity = {
   ask_user: "Waiting for your answer",
   playwright_cli: "Exploring the selected environment",
   run_draft_scenario: "Running the draft scenario",
+  check_draft: "Checking E2E types, bindings and collection",
 };
 
 function isSaveError(value) {
@@ -1687,6 +1688,15 @@ export function createSession({
             approval.featureDigest = contentDigest(content);
             save();
           }
+        },
+        checkDraft: async (ids, signal) => {
+          if (activeSkill !== "write-e2e-code") throw new Error("Activate write-e2e-code first.");
+          await verifyHead();
+          const patch = await workspaceDiff(workspace, baseCommit);
+          const result = await checkIsolatedDraft({ workspace, baseCommit, ids, signal });
+          if ((await workspaceDiff(workspace, baseCommit)) !== patch)
+            throw new Error("Draft source changed during preflight. Check the current snapshot.");
+          return { sourceDigest: contentDigest(patch), result: redactAgentText(result, secrets) };
         },
         runDraftScenario: async (input, signal) => {
           if (activeSkill !== "write-e2e-code")

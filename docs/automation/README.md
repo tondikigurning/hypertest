@@ -117,7 +117,7 @@ The default workflow uses the review gates below. When an approval is pending, *
    further browser interaction. Existing implemented scenarios may receive intent-preserving technical
    repairs without a new scenario-design gate. `generate-locator` supports locator verification;
    arbitrary browser JavaScript is unavailable.
-6. After implementation, a draft scenario appears in the Explorer like other scenarios. Select it and use **Run draft scenario** in Scenario Details. This runs one uniquely identified scenario from the active Q-Rex worktree and requires an approved current scenario snapshot, E2E-owned data, browser Variables and a separate data-safety approval. The run uses an isolated Docker sandbox with egress limited to the selected environment; temporary evidence stays separate from official results and is never uploaded. Q-Rex can also start the same run with `run_draft_scenario` after activating `write-e2e-code`. Collection and standalone TypeScript checks remain unavailable. The regular explorer runner still uses the current checkout and cannot verify unmerged agent changes.
+6. After implementation, a draft scenario appears in the Explorer like other scenarios. Select it and use **Run draft scenario** in Scenario Details. This runs one uniquely identified scenario from the active Q-Rex worktree and requires an approved current scenario snapshot, E2E-owned data, browser Variables and a separate data-safety approval. The run uses an isolated Docker sandbox with egress limited to the selected environment; temporary evidence stays separate from official results and is never uploaded. Q-Rex can also start the same run with `run_draft_scenario` after activating `write-e2e-code`. Use `check_draft` separately for collection and types. The regular explorer runner still uses the current checkout and cannot verify unmerged agent changes.
 
 For terminal agents, the [scenario review record](../../.agents/skills/write-e2e-scenarios/references/flow-registry.md#terminal-scenario-review-record) preserves an explicit manual decision tied to the exact feature bytes and batch. The agent records an acceptance on the next turn, after the user actually approves; if the decision is lost before it is recorded, it must obtain a new review. A missing PRD comparison does not by itself invalidate independently applicable locator evidence.
 
@@ -151,13 +151,26 @@ identify a context overflow for automatic recovery. Compaction is a lossy model-
 incurs provider usage. Review decisions and workspace state remain authoritative on the server, not in
 the summary. If compaction fails, Q-Rex reports the error and retains its last saved checkpoint. Providers
 and individual tools may still impose their own timeouts; cancellation remains available.
-There is no standalone draft TypeScript-check tool; Q-Rex must report that check as unperformed
-unless it has separate execution evidence.
+Q-Rex records type and collection results from `check_draft` against the current draft snapshot.
 
 The managed browser exposes snapshots/find, locator generation, selected interactions, navigation, request listings and console. Terminal references may show full request inspection, DOM JavaScript, screenshots/traces, storage or mocking commands; those are not Q-Rex actions. Record dated sanitized observations and explicitly unavailable evidence instead of inventing an artifact or request schema.
 
 Skill edits in the explorer checkout are not injected into existing committed-base worktrees. To use revised skills in Q-Rex, include them in the draft's selected committed base through the normal reviewed repository workflow, or explicitly review draft skill changes. Restart the API to load runtime-adapter changes after active agent work finishes. Do not reset unfinished drafts to propagate instructions.
 
+## E2E preflight and pilot measurements
+
+From the repository root run `pnpm --filter e2e preflight <scenario-id> [<scenario-id> ...]`.
+It checks E2E types, generates bindings into a dedicated temporary directory, and lists matching
+Playwright instances without logging in, executing scenarios, syncing the catalog, or uploading evidence.
+Omit IDs to check all registered features. The selection summary is a collection check, not a live
+result or authorization. Match source paths and outline examples against the reviewed scope before execution.
+Run preflight after the first shared step, fixture or page-object change, and again on the completed selection.
+
+For comparable pilot sessions record host/model/effort, exact source and selection, phase start/end times,
+review wait, peak input/context and compaction where observable, check/run time and each first-attempt result.
+Use Report Templates for list/readiness and Knowledge Management for lifecycle setup. Count eligible skips,
+blocked and unrun instances in the denominator. Report external results only for a matching draft snapshot.
+Q-Rex exposes the same checks through `check_draft` in the code phase. Docker runs the check with networking disabled and without browser credentials.
 ## Verification
 
 From the repository root (use `pnpm.cmd` if PowerShell blocks the `.ps1` shim):

@@ -177,6 +177,11 @@ export class SurveyTemplateManagerPage {
         return { template_name: await this.getFirstRowFieldValue("template_name") };
     }
 
+    async applyAllFilters(fieldValues: Record<string, string>): Promise<FilterResult[]> {
+        this.lastFilterResults = await this.filters.applyAllFilters(LIST_API, fieldValues);
+        return this.lastFilterResults;
+    }
+
     async applySingleFilter(filterOption: string, fieldValues?: Record<string, string>): Promise<FilterResult[]> {
         this.lastFilterResults = await this.filters.applySingleFilter(LIST_API, filterOption, fieldValues);
         return this.lastFilterResults;

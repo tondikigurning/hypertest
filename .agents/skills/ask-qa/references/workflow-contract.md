@@ -39,13 +39,13 @@ Terminal: read the current `ENV` in `e2e/.env.local` when selecting a tenant tar
 | Feasible current-phase work remains | Resume its first unfinished item using the inventory/batch plan. Retain unchanged blockers; finish independent supported work. |
 | PRD complete | Apply `write-e2e-scenarios` to the same menu using its active PRD, answers and observations. Flow confirmation still applies. |
 | Flows confirmed | Author scenarios under `write-e2e-scenarios`; flow confirmation does not approve them. |
-| Scenario batch approved | Check/record the actual decision against current sources. Finish feasible scenario authoring and scenario-only reviews across the requested scope, including unfinished branches within a reviewed batch; carry concrete blockers and next actions forward. Then apply `write-e2e-code` to eligible scope if implementation is requested, under the host restrictions below. |
+| Scenario batch approved | Check/record the actual decision against current sources. In a terminal full-pipeline request, implement and check the approved group before writing the next group when early feedback can change their shared code. Return to the remaining groups automatically and keep their planned scope. In Q-Rex, finish scenario-only reviews before implementation while cumulative approval applies. |
 | Implementation/checks incomplete | Continue supported authorized work or evidence-based diagnosis. Retain unavailable checks as pending; unchanged successful checks need no repeat without a new reason. |
 | Scope and feasible checks complete | Report completion/external blockers; do not restart phases, choose another target or publish. |
 
 Apply specialists in this conversation (Q-Rex: `use_skill`); a missing skill is a precise prerequisite to report. Manual review requests end the turn. On terminal acceptance, verify/record the decision first, then continue already authorized work in that same turn; acceptance alone does not expand a single-phase request. Q-Rex manual native PRD acceptance still requires reporting and stopping; the next `continue` selects scenarios. Automatic mode follows its gates below.
 
-Keep a compact continuation index under `.exploration.md` **Scope and sources**: requested endpoint, completed/current phase, next skill/action, pending gates/blockers and pointers to source comparisons/batches. Update only changed facts. Reconcile it against current sources and actual host decisions; the index is not approval or a test result.
+Keep a compact continuation index under `.exploration.md` **Scope and sources**: requested endpoint, completed/current phase, next skill/action, pending gates/blockers and pointers to source comparisons/batches. Update only changed facts. Include the active PRD version or digest, exact batch IDs and paths, references to existing evidence and checks, and the single next action. Resume from this index and fetch only changed sources or missing evidence. Reconcile it against current sources and actual host decisions; the index is not approval or a test result.
 
 ## Read only what the next action needs
 

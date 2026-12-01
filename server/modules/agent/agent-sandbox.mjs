@@ -13,7 +13,9 @@ const root = resolve(import.meta.dirname, "../../../");
 const agentWorkspaces = join(root, ".cache", "automation-agent", "workspaces");
 const dockerfile = join(root, "server/modules/agent/agent-sandbox.Dockerfile");
 const sandboxSources = [
+  ["e2e/scripts/preflight.mjs", join(root, "e2e/scripts/preflight.mjs")],
   ["server/modules/agent/agent-sandbox.Dockerfile", dockerfile],
+  ["e2e/scripts/preflight.mjs", join(root, "e2e/scripts/preflight.mjs")],
   ["server/modules/agent/agent-sandbox-runner.mjs", join(root, "server/modules/agent/agent-sandbox-runner.mjs")],
   ["server/modules/agent/agent-egress-proxy.mjs", join(root, "server/modules/agent/agent-egress-proxy.mjs")],
   [
@@ -546,4 +548,51 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       await rm(artifactRoot, { recursive: true, force: true });
     },
   };
+}
+
+/** Run fixed, credential-free checks against a private draft snapshot. */
+export async function checkIsolatedDraft({ workspace, baseCommit, ids, signal }) {
+  await assertDependencyManifestsUnchanged(workspace, baseCommit);
+  const digest = await sandboxImageKey(baseCommit);
+  const image = `hypertest-agent-sandbox:${digest.slice(0, 16)}`;
+  const snapshot = await mkdtemp(join(tmpdir(), "automation-agent-preflight-"));
+  const container = `automation-agent-preflight-${randomUUID()}`;
+  try {
+    await createSandboxWorkspaceSnapshot(workspace, snapshot);
+    await docker(["image", "inspect", image], 30000, signal).catch(() => buildSandboxImage(baseCommit, image, signal));
+    const result = await docker(
+      [
+        "run",
+        "--rm",
+        "--name",
+        container,
+        "--network=none",
+        "--read-only",
+        "--cpus=2",
+        "--memory=2g",
+        "--pids-limit=128",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--tmpfs",
+        "/tmp:rw,nosuid,nodev,size=512m",
+        "--tmpfs",
+        "/draft:rw,nosuid,nodev,size=1g",
+        "--mount",
+        `type=bind,source=${normalizeDockerPath(snapshot)},target=/snapshot,readonly`,
+        "--env",
+        "HOME=/tmp",
+        image,
+        "node",
+        "/agent-sandbox-runner.mjs",
+        "preflight",
+        ...ids,
+      ],
+      120000,
+      signal,
+    );
+    return result.stdout.slice(-6000);
+  } finally {
+    await docker(["rm", "--force", container], 10000).catch(() => {});
+    await rm(snapshot, { recursive: true, force: true });
+  }
 }

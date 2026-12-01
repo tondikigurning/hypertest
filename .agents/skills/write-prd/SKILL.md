@@ -34,7 +34,7 @@ Reconcile every in-scope source item and discovered consequential journey, inclu
 
 Explore E2E-owned data within authorized scope and host approvals. Seed/shared records and settings stay read-only without the data-safety exception; restoration does not grant permission. If data or access is required for the current investigation and cannot be found or safely provisioned, follow the checklist's focused question procedure. Defer other unverified outcomes with their next actions. Missing browser access blocks only missing live facts; preserve supported draft work and identify the exact gap.
 
-While already inspecting relevant UI, capture reusable supported locator expressions, scope, transitions/readiness, observed outcomes and useful request facts once in `.exploration.md`. Use fresh temporary refs after rerenders; `eNN` refs and screenshots do not verify reusable locators. Persist meaningful chunks, original observation dates and precise blockers. Save only sanitized facts or actual safe artifacts; report unavailable host capabilities truthfully.
+While already inspecting relevant UI, capture reusable supported locator expressions, scope, transitions/readiness, observed outcomes and useful request facts once. Record the first journey to implement and any setup or cleanup fact that could block it in `.exploration.md`. Use fresh temporary refs after rerenders; `eNN` refs and screenshots do not verify reusable locators. Persist meaningful chunks, original observation dates and precise blockers. Save only sanitized facts or actual safe artifacts; report unavailable host capabilities truthfully.
 
 ## 3. Reconcile and write requirements
 

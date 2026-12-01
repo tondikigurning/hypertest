@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { cp, mkdir, readdir, readFile, realpath, symlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -22,14 +23,16 @@ let stage = "validating request";
 let framePublished = false;
 try {
   if (inputTooLarge) throw new Error("Sandbox request is too large.");
-  const input = JSON.parse(chunks.join("\n"));
+  const preflight = process.argv[2] === "preflight";
+  const input = preflight ? null : JSON.parse(chunks.join("\n"));
   if (
-    typeof input?.scenarioId !== "string" ||
-    typeof input?.target !== "string" ||
-    typeof input?.variables?.E2E_USERNAME !== "string" ||
-    input.variables.E2E_USERNAME.length > 4096 ||
-    typeof input?.variables?.E2E_PASSWORD !== "string" ||
-    input.variables.E2E_PASSWORD.length > 4096
+    !preflight &&
+    (typeof input?.scenarioId !== "string" ||
+      typeof input?.target !== "string" ||
+      typeof input?.variables?.E2E_USERNAME !== "string" ||
+      input.variables.E2E_USERNAME.length > 4096 ||
+      typeof input?.variables?.E2E_PASSWORD !== "string" ||
+      input.variables.E2E_PASSWORD.length > 4096)
   )
     throw new Error("Sandbox request is invalid.");
   const workspace = "/draft";
@@ -64,31 +67,44 @@ try {
       name === "test-utils" ? join(workspace, "packages/internal/test-utils") : await realpath(join(imageScope, name));
     await symlink(target, join(draftScope, name), "dir");
   }
-  stage = "starting the draft test";
-  service = await startDraftRunInProcess({
-    workspace,
-    scenarioId: input.scenarioId,
-    target: input.target,
-    variables: input.variables,
-  });
-  while (service.active()) {
-    publish(service.publicRun());
-    try {
-      const frame = await readFile(service.framePath());
-      if (frame.length <= 2 * 1024 * 1024 && frame[0] === 0xff && frame[1] === 0xd8) {
-        process.stdout.write(`${JSON.stringify({ type: "frame", data: frame.toString("base64") })}\n`);
-        framePublished = true;
+  if (preflight) {
+    const check = spawnSync(process.execPath, ["/workspace/e2e/scripts/preflight.mjs", ...process.argv.slice(3)], {
+      env: { PATH: process.env.PATH, HOME: "/tmp", BDD_PREFLIGHT_WORKSPACE: workspace },
+      encoding: "utf8",
+    });
+    process.stdout.write(
+      JSON.stringify({
+        passed: check.status === 0,
+        output: ((check.stdout || "") + (check.stderr || "")).slice(-4000),
+      }),
+    );
+  } else {
+    stage = "starting the draft test";
+    service = await startDraftRunInProcess({
+      workspace,
+      scenarioId: input.scenarioId,
+      target: input.target,
+      variables: input.variables,
+    });
+    while (service.active()) {
+      publish(service.publicRun());
+      try {
+        const frame = await readFile(service.framePath());
+        if (frame.length <= 2 * 1024 * 1024 && frame[0] === 0xff && frame[1] === 0xd8) {
+          process.stdout.write(`${JSON.stringify({ type: "frame", data: frame.toString("base64") })}\n`);
+          framePublished = true;
+        }
+      } catch {
+        // A frame may not exist yet, or the browser may have closed.
+        if (framePublished) {
+          process.stdout.write(`${JSON.stringify({ type: "frame-clear" })}\n`);
+          framePublished = false;
+        }
       }
-    } catch {
-      // A frame may not exist yet, or the browser may have closed.
-      if (framePublished) {
-        process.stdout.write(`${JSON.stringify({ type: "frame-clear" })}\n`);
-        framePublished = false;
-      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    publish(service.publicRun());
   }
-  publish(service.publicRun());
 } catch {
   process.stdout.write(
     `${JSON.stringify({ type: "error", error: `The isolated draft runner failed while ${stage}.` })}\n`,

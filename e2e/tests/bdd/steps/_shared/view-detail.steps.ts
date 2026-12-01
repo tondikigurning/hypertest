@@ -106,7 +106,11 @@ When("the user clicks the first list row", async ({ page, pageContext, usersPage
         pageContext, usersPage, userGroupsPage, accessRolesPage, permissionSetsPage, workOrdersPage,
         surveyTemplateManagerPage, organizationsPage, entitiesPage, currentUrl: page.url()
     });
-    await detailPage.table.openRowDetail(0);
+    if ("table" in detailPage) {
+        await detailPage.table.openRowDetail(0);
+    } else {
+        await detailPage.openFirstTemplatePreview();
+    }
 });
 
 When("the user clicks the {string} detail panel tab", async ({ page, pageContext, usersPage, userGroupsPage, accessRolesPage, permissionSetsPage, workOrdersPage, surveyTemplateManagerPage, organizationsPage, entitiesPage }, tabName: string) => {

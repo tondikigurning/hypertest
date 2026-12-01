@@ -34,9 +34,10 @@ import path from "path";
 import { defineBddProject } from "playwright-bdd";
 
 const ENV_FILE = path.resolve(import.meta.dirname, ".env.local");
-dotenv.config({ path: ENV_FILE, quiet: true });
+const preflightDir = process.env.BDD_PREFLIGHT_DIR;
+if (!preflightDir) dotenv.config({ path: ENV_FILE, quiet: true });
 
-const fileEnvironment = existsSync(ENV_FILE) ? dotenv.parse(readFileSync(ENV_FILE)) : {};
+const fileEnvironment = !preflightDir && existsSync(ENV_FILE) ? dotenv.parse(readFileSync(ENV_FILE)) : {};
 const ENV = process.env.SELECTED_ENV || fileEnvironment.ENV;
 if (!ENV || !/^[a-z0-9-]+$/.test(ENV)) throw new Error("Set a valid ENV in e2e/.env.local.");
 const TARGET_URL = `https://converge.${ENV}.hyperscal.com/`;
@@ -125,6 +126,7 @@ export default defineConfig({
         {
             ...defineBddProject({
                 name: "bdd-chromium",
+                ...(preflightDir ? { outputDir: path.join(preflightDir, "bdd-chromium") } : {}),
                 features: "tests/bdd/features/auth/**/*.feature",
                 steps: BDD_STEPS,
             }),
@@ -135,6 +137,7 @@ export default defineConfig({
         {
             ...defineBddProject({
                 name: "bdd-chromium-authenticated",
+                ...(preflightDir ? { outputDir: path.join(preflightDir, "bdd-chromium-authenticated") } : {}),
                 features: BDD_FEATURES,
                 steps: BDD_STEPS,
             }),
@@ -153,6 +156,7 @@ export default defineConfig({
         {
             ...defineBddProject({
                 name: "bdd-chromium-org",
+                ...(preflightDir ? { outputDir: path.join(preflightDir, "bdd-chromium-org") } : {}),
                 features: ["tests/bdd/features/organization-management/**/*.feature"],
                 steps: BDD_STEPS,
             }),

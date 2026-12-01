@@ -7,7 +7,7 @@ import { http, HttpResponse } from "msw";
 import { createBdd } from "playwright-bdd";
 import { expect, test } from "../../fixtures/base.fixture";
 import { armListResponseProbe, ensureListResponseTracking, registerListFilterHandler } from "../../utils/list-page-network-utils";
-import { WORK_ORDERS_CREATE_API, WORK_ORDERS_LIST_PATH } from "../../utils/list-page-constants";
+import { WORK_ORDERS_CREATE_API, WORK_ORDERS_FILTER_API, WORK_ORDERS_LIST_PATH } from "../../utils/list-page-constants";
 
 const { Given, When, Then } = createBdd(test);
 

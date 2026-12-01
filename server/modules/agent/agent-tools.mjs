@@ -110,6 +110,7 @@ export function createAgentTools({
   scenarioId,
   variables,
   signal,
+  checkDraft,
   runDraftScenario,
   onBrowserUse,
   authorizeFileWrite,
@@ -236,20 +237,20 @@ export function createAgentTools({
           .min(1)
           .max(500)
           .optional()
-          .describe("Number of lines, up to 500. Defaults to 200 when paging."),
+          .describe("Number of lines, up to 500. Defaults to 80 when paging."),
       }),
       execute: async ({ path, startLine, lineCount }) => {
         if (prdStore?.isPrd(path)) {
           const content = await prdStore.read(path);
           if (content === undefined) throw new Error("The PRD does not exist in the database.");
-          if (startLine === undefined && lineCount === undefined && Buffer.byteLength(content) <= 64000)
+          if (startLine === undefined && lineCount === undefined && Buffer.byteLength(content) <= 12000)
             return redact(content, variables);
           const lines = content.split(/\r?\n/);
           const first = startLine ?? 1;
-          const page = lines.slice(first - 1, first - 1 + (lineCount ?? 200)).join("\n");
+          const page = lines.slice(first - 1, first - 1 + (lineCount ?? 80)).join("\n");
           if (Buffer.byteLength(page) > 64000) throw new Error("This page exceeds 64 KB. Request fewer lines.");
           return redact(
-            `Lines ${first}-${first + Math.min(lineCount ?? 200, lines.length - first + 1) - 1} of ${lines.length}\n${page}`,
+            `Lines ${first}-${first + Math.min(lineCount ?? 80, lines.length - first + 1) - 1} of ${lines.length}\n${page}`,
             variables,
           );
         }
@@ -259,10 +260,10 @@ export function createAgentTools({
         if (!info.isFile() || info.nlink > 1 || info.size > 2 * 1024 * 1024)
           throw new Error("The file is unavailable or larger than 2 MB.");
         const content = await readFile(absolute, "utf8");
-        if (startLine === undefined && lineCount === undefined && info.size <= 64000) return redact(content, variables);
+        if (startLine === undefined && lineCount === undefined && info.size <= 12000) return redact(content, variables);
         const lines = content.split(/\r?\n/);
         const first = startLine ?? 1;
-        const selected = lines.slice(first - 1, first - 1 + (lineCount ?? 200));
+        const selected = lines.slice(first - 1, first - 1 + (lineCount ?? 80));
         const page = selected.join("\n");
         if (Buffer.byteLength(page) > 64000) throw new Error("This page exceeds 64 KB. Request fewer lines.");
         return redact(`Lines ${first}-${first + selected.length - 1} of ${lines.length}\n${page}`, variables);
@@ -514,6 +515,19 @@ export function createAgentTools({
       },
     }),
   };
+  if (checkDraft) {
+    agentTools.check_draft = tool({
+      description:
+        "Check draft E2E types, bindings, and collection offline in Docker. No browser execution or credentials.",
+      inputSchema: z.object({
+        scenarioIds: z
+          .array(z.string().regex(/^[A-Z]{2,4}_[A-Z0-9_]+_E2E_\d{3,4}$/))
+          .min(1)
+          .max(50),
+      }),
+      execute: ({ scenarioIds }) => checkDraft(scenarioIds, signal),
+    });
+  }
   if (runDraftScenario) {
     agentTools.run_draft_scenario = tool({
       description:

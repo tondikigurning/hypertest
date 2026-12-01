@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test:bdd": "node scripts/test-bdd-with-evidence.mjs",
-    "bddgen": "bddgen --config=playwright.bdd.config.ts"
+    "bddgen": "bddgen --config=playwright.bdd.config.ts",
+    "preflight": "node scripts/preflight.mjs"
   },
   "devDependencies": {
     "@hyperscal/test-utils": "workspace:*",
