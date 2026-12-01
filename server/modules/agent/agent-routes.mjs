@@ -370,22 +370,28 @@ export function createAgentRouter({
         (await listProviderCredentials(req.agentIdentity.userId)).map((item) => item.provider),
       );
       const providers = await Promise.all(
-        agentProviders.map(async (provider) => {
-          const checked = configured.has(provider.id)
-            ? await listVerifiedModels(req.agentIdentity.userId, provider.id)
-            : [];
-          const checks = new Map(checked.map((item) => [item.modelId, item.checkedAt]));
-          return {
-            ...provider,
-            configured: configured.has(provider.id),
-            verifiedModels: checked.map((item) => item.modelId),
-            models: provider.models.map((model) => ({
-              ...model,
-              tested: checks.has(model.id),
-              checkedAt: checks.get(model.id)?.toISOString(),
-            })),
-          };
-        }),
+        agentProviders
+          .filter((provider) => ["openrouter", "9router"].includes(provider.id))
+          .map(async (provider) => {
+            const checked = configured.has(provider.id)
+              ? await listVerifiedModels(req.agentIdentity.userId, provider.id)
+              : [];
+            const checks = new Map(checked.map((item) => [item.modelId, item.checkedAt]));
+            return {
+              ...provider,
+              ...(provider.id === "9router" &&
+              (process.env.ALLOW_PUBLIC_ACCESS === "true" || process.env.CONTAINER_LISTEN === "1")
+                ? { label: "9Router", defaultBaseUrl: undefined }
+                : {}),
+              configured: configured.has(provider.id),
+              verifiedModels: checked.map((item) => item.modelId),
+              models: provider.models.map((model) => ({
+                ...model,
+                tested: checks.has(model.id),
+                checkedAt: checks.get(model.id)?.toISOString(),
+              })),
+            };
+          }),
       );
       const snapshot = req.agentSession.snapshot();
       res.json({

@@ -93,7 +93,7 @@ export function AgentSettings({
 }) {
   const [settings, setSettings] = useState<SettingsSnapshot>();
   const [providerModels, setProviderModels] = useState<Array<ProviderInfo>>([]);
-  const [selectedProvider, setSelectedProvider] = useState("openai");
+  const [selectedProvider, setSelectedProvider] = useState("openrouter");
   const [modelId, setModelId] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [keyVisible, setKeyVisible] = useState(false);
@@ -166,8 +166,10 @@ export function AgentSettings({
         if (!current) return;
         setSettings(nextSettings);
         setProviderModels(nextModels.providers);
-        const provider =
-          nextModels.provider || nextSettings.provider || nextSettings.credentials[0]?.provider || "openai";
+        const preferred = nextModels.provider || nextSettings.provider;
+        const provider = nextModels.providers.some((item) => item.id === preferred)
+          ? preferred || "openrouter"
+          : "openrouter";
         const activeProvider = nextModels.providers.find((item) => item.id === provider);
         setSelectedProvider(provider);
         setModelId(nextModels.model || nextSettings.model || "");
@@ -446,7 +448,7 @@ export function AgentSettings({
                 setError("");
                 setNotice("");
               }}
-              placeholder="https://openrouter.ai/api/v1 or http://127.0.0.1:20128/v1"
+              placeholder={providerInfo?.defaultBaseUrl || "https://your-9router.example.com/v1"}
               autoComplete="url"
             />
           </FormField>
