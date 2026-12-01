@@ -1171,7 +1171,15 @@ export function createSession({
       status: result.status,
       scenarioId: result.scenarioId,
       target: result.target,
-      tests: result.tests.map(({ title, status, durationMs }) => ({ title, status, durationMs })),
+      tests: result.tests.map(({ title, status, durationMs, steps }) => ({
+        title,
+        status,
+        durationMs,
+        failedStep: redactAgentText(steps?.find((step) => step.status === "failed")?.title || "", [
+          variables.E2E_USERNAME,
+          variables.E2E_PASSWORD,
+        ]),
+      })),
       timedOut: result.timedOut,
       evidenceUpload: result.evidenceUpload,
       isolated: true,

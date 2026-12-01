@@ -16,11 +16,8 @@ Given("more than one page of survey templates is available", async ({ pageContex
     }
 });
 
-Given("an E2E-owned survey template with one required text question has been created", async ({ surveyTemplateManagerPage, $testInfo }) => {
-    const name = await surveyTemplateManagerPage.createTemplateForLifecycleScenario();
-    if (!name) {
-        $testInfo.skip(true, "Survey template creation requires an available domain and the Converge entity.");
-    }
+Given("an E2E-owned survey template with one required text question has been created", async ({ surveyTemplateManagerPage }) => {
+    await surveyTemplateManagerPage.createTemplateForLifecycleScenario();
 });
 
 Given("a read-only survey template with responses is available", async ({ surveyTemplateManagerPage, $testInfo }) => {
@@ -38,11 +35,8 @@ Then("the next page shows a different set of survey templates", async ({ surveyT
     await surveyTemplateManagerPage.expectNextTemplatePageChanged();
 });
 
-When("the user creates a survey template with one required text question and a unique E2E name", async ({ surveyTemplateManagerPage, $testInfo }) => {
-    const name = await surveyTemplateManagerPage.createE2EOwnedTemplate();
-    if (!name) {
-        $testInfo.skip(true, "Survey template creation requires an available domain and the Converge entity.");
-    }
+When("the user creates a survey template with one required text question and a unique E2E name", async ({ surveyTemplateManagerPage }) => {
+    await surveyTemplateManagerPage.createE2EOwnedTemplate();
 });
 
 Then("the survey template creation confirmation is shown", async ({ surveyTemplateManagerPage }) => {

@@ -213,7 +213,7 @@ export class SurveyTemplateManagerPage {
         expect(this.nextPageNames).not.toEqual(this.previousPageNames);
     }
 
-    async createE2EOwnedTemplate(): Promise<string | null> {
+    async createE2EOwnedTemplate(): Promise<string> {
         const name = e2eValue("survey template");
         const uniqueSuffix = name.match(/\d{12}$/)?.[0] ?? name;
         const questionHeader = `E2E survey header ${uniqueSuffix}`;
@@ -227,8 +227,8 @@ export class SurveyTemplateManagerPage {
         await templateName.fill(name);
         await this.page.getByPlaceholder("Fill description for the template").fill(TEMPLATE_DESCRIPTION);
 
-        if (!(await this.selectFirstOption("Choose Domain"))) return null;
-        if (!(await this.selectFirstOption("Choose Entity", "Converge"))) return null;
+        await this.selectFirstOption("Choose Domain");
+        await this.selectFirstOption("Choose Entity", "Converge");
 
         await this.page.getByRole("button", { name: "Add new rule" }).last().click();
         await this.page.locator('input[id^="question_header_report_text"]').first().fill(questionHeader);
@@ -244,7 +244,7 @@ export class SurveyTemplateManagerPage {
         return name;
     }
 
-    private async selectFirstOption(placeholder: string, optionLabel?: string): Promise<boolean> {
+    private async selectFirstOption(placeholder: string, optionLabel?: string): Promise<void> {
         const byPlaceholder = this.page.getByPlaceholder(placeholder);
         const field = (await byPlaceholder.count()) > 0
             ? byPlaceholder.first()
@@ -257,15 +257,9 @@ export class SurveyTemplateManagerPage {
         const menuItems = this.page.getByRole("menuitem", optionLabel
             ? { name: optionLabel, exact: true }
             : undefined);
-        const firstOption = (await options.count()) > 0 ? options.first() : menuItems.first();
-        try {
-            await firstOption.waitFor({ state: "visible", timeout: 10_000 });
-        } catch {
-            await this.page.keyboard.press("Escape");
-            return false;
-        }
+        const firstOption = options.or(menuItems).first();
+        await expect(firstOption, "Expected a ready survey template option for " + placeholder).toBeVisible({ timeout: 10_000 });
         await firstOption.click();
-        return true;
     }
 
     async expectCreationConfirmation(): Promise<void> {
@@ -289,13 +283,10 @@ export class SurveyTemplateManagerPage {
         await this.returnToManagerAndFind(this.createdTemplateName);
     }
 
-    async createTemplateForLifecycleScenario(): Promise<string | null> {
+    async createTemplateForLifecycleScenario(): Promise<void> {
         const name = await this.createE2EOwnedTemplate();
-        if (name) {
-            await this.expectCreationConfirmation();
-            await this.returnToManagerAndFind(name);
-        }
-        return name;
+        await this.expectCreationConfirmation();
+        await this.returnToManagerAndFind(name);
     }
 
     async changeCreatedTemplateName(): Promise<void> {
@@ -389,6 +380,21 @@ export class SurveyTemplateManagerPage {
 
     async findFirstTemplateWithResponses(): Promise<string | null> {
         await this.navigateTo();
+        const fixtureName = process.env.E2E_SURVEY_REPORT_TEMPLATE_NAME?.trim();
+        if (fixtureName) {
+            if (!(await this.searchTemplateByName(fixtureName))) {
+                throw new Error("The configured survey report fixture is missing.");
+            }
+            const card = this.cardFor(fixtureName);
+            await expect(card).toHaveCount(1);
+            await card.click();
+            this.selectedTemplateName = fixtureName;
+            await expect(this.previewTitle(fixtureName)).toBeVisible();
+            await this.ensureReportsTabActive();
+            await this.waitForReportOutcome();
+            await expect(this.responseAnalysis, "The configured survey report fixture needs responses").toBeVisible();
+            return fixtureName;
+        }
         const visited = new Set<string>();
         while (true) {
             const cardCount = await this.templateCards.count();
@@ -499,7 +505,11 @@ export class SurveyTemplateManagerPage {
         if (response.status() >= 400) {
             throw new Error(`Survey template search returned HTTP ${response.status()}.`);
         }
-        const rows: Array<Record<string, unknown>> = (await response.json().catch(() => null))?.rows ?? [];
+        const body = await response.json();
+        if (!Array.isArray(body?.rows)) {
+            throw new Error("Survey template search did not return a row list.");
+        }
+        const rows: Array<Record<string, unknown>> = body.rows;
         const found = rows.some((row) => row.template_name === name);
         if (found) {
             await expect(this.cardFor(name).first()).toBeVisible({ timeout: 20_000 });

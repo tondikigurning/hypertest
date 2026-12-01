@@ -22,9 +22,7 @@ Apply the shared contract's **Check for questions** to unresolved scenario inten
 | Existing implementation, intent-preserving repair/refactor | Preserve the contract and inspect safety; no new scenario-design gate. |
 | Missing scenario or ambiguous/changed intent | Apply `write-e2e-scenarios` to the same target, retaining context and this implementation objective for return. A host write block does not mean the scenario is missing. |
 
-Record a just-received explicit terminal acceptance against unchanged bytes before other work using the [review record](../write-e2e-scenarios/references/flow-registry.md#terminal-scenario-review-record). Q-Rex requires native scenario approval or configured automatic mode; chat Yes is insufficient. In Q-Rex manual mode any unapproved changed-feature snapshot blocks this skill and implementation writes workspace-wide, including baseline cases. Finish planned scenario-only reviews before code where possible; preserve implementation edits that block later review and use the supported separate draft workflow rather than resetting/moving work implicitly.
-
-Recover current contracts, active PRD where available, exploration/flow records and [batch handoff](../write-e2e-scenarios/references/flow-registry.md#implementation-handoff) only where missing from context or changed. Compare required sources for mappings/review separately from locator applicability and live permissions. Reconstruct missing links from accessible artifacts. An unavailable PRD/handoff does not erase verified locators or block independently eligible intent-preserving work; another worktree does not inherit uncommitted records.
+Apply the host review gate in the shared contract. In terminal, first record explicit acceptance against unchanged bytes using the [review record](../write-e2e-scenarios/references/flow-registry.md#terminal-scenario-review-record). Reuse the batch handoff and read only the affected contract or evidence. A missing PRD or handoff need not block an independently eligible repair.
 
 ## 2. Build shared paths from evidence
 
@@ -43,16 +41,14 @@ Reuse verified locator evidence/code applicable to the target, page, role and st
 
 ## 4. Validate the exact selection
 
-Inspect package scripts, invoked runner and config before choosing commands; reuse unchanged command knowledge. First verify non-live bindings, exact collection/path registration and scoped E2E types including fixtures/config imports. Root typecheck excludes E2E. Zero/partial selection or generation success is insufficient. Do not generate BDD concurrently with the local runner; generated files are shared. Unfiltered `pnpm test:bdd` can run the suite, import results and upload evidence.
+Use offline preflight for bindings, types and exact collection. Inspect the selected setup and [execution instructions](../ask-qa/references/testing-operations.md) before live runs. Preflight and root typecheck serve different scopes.
 
 | Host | Verification |
 | --- | --- |
 | Terminal | Run `pnpm --filter e2e preflight <scenario-id> [<scenario-id> ...]` after the first shared code change and on the complete selection. Compare collected instances with the reviewed paths/examples. Then run the targeted browser checks after inspecting setup, target and data safety. Use full Playwright diagnostics; evidence JSON may truncate/deduplicate failures. |
 | Q-Rex | Use `check_draft` for isolated types, bindings and collection of the reviewed IDs, then `run_draft_scenario` for one uniquely identified approved/implemented scenario with E2E-owned data, browser Variables and separate explicit data-safety approval. If the Docker check is unavailable, retain checks as pending. Isolated results/artifacts remain temporary. |
 
-When safe and authorized, run the representative shared path and consequential alternate before broad propagation if that early feedback can change the implementation; when the exact eligible selection is already small, its final run can serve this purpose. At the first failure apply [diagnosis before retrying](../write-e2e-scenarios/references/reliable-e2e.md#diagnose-before-retrying); consult [troubleshooting](references/troubleshooting.md) only for matching symptoms. Correct only evidenced causes and rerun the affected path before broader checks. Retry an unchanged failure only for a concrete transient hypothesis with safe side effects; reconcile an uncertain mutation before resubmitting.
-
-After completing feasible code, verify the entire exact eligible selection and affected shared callers. Reuse unchanged successful checks until source changes or an unresolved concern warrants rerunning. Record selection/source/environment and first attempts separately from retries. A timeout/ambiguity/inaccessible UI is not absent data; establish settled absence before a prerequisite skip. Preserve failures, skips, blocked and not-run cases; do not weaken assertions or add retries, mocks, quarantine or skips to improve pass rate.
+When authorized, run the representative path and consequential alternate before reusing shared code broadly. For a small group, verify the whole selection together. Apply [diagnosis before retrying](../write-e2e-scenarios/references/reliable-e2e.md#diagnose-before-retrying) and look up only relevant [troubleshooting](references/troubleshooting.md). Verify the full eligible selection and affected shared callers after changes. Retain per-instance first attempts, retries, skips, blockers and unrun cases.
 
 ## 5. Save evidence and report
 

@@ -457,14 +457,12 @@ export class ProfanityPage {
         const picker = this.page.getByPlaceholder("Type a value or choose options");
         await picker.waitFor({ state: "visible", timeout: 10_000 });
 
-        const initialResponse = this.waitForFilterResponse(10_000);
-        await this.sortPickerOption.click();
-        results.push(await this.captureSort("asc", initialResponse));
+        results.push(await this.captureSortAction("asc", () => this.sortPickerOption.click()));
         await picker.waitFor({ state: "hidden", timeout: 10_000 }).catch(() => {});
 
         await this.openAppliedSortPopover();
-        results.push(await this.toggleSortAndCapture("desc"));
-        results.push(await this.toggleSortAndCapture("asc"));
+        results.push(await this.captureSortAction("desc", () => this.sortRow.locator("button").first().click()));
+        results.push(await this.captureSortAction("asc", () => this.sortRow.locator("button").first().click()));
 
         // Close the popover by re-clicking the trigger — Escape would close the whole panel.
         await this.appliedSortButton.click();
@@ -506,31 +504,47 @@ export class ProfanityPage {
      * rows are read from the rendered grid after the trigger label flips. `apiStatus`
      * stays null in that case and is ignored by the request assertion.
      */
-    private async toggleSortAndCapture(direction: "asc" | "desc"): Promise<SortResult> {
-        const response = this.waitForFilterResponse(10_000);
-        await this.sortRow.locator("button").first().click();
-        return this.captureSort(direction, response);
+    private async captureSortAction(direction: "asc" | "desc", action: () => Promise<void>): Promise<SortResult> {
+        const responses: Response[] = [];
+        const observe = (response: Response) => {
+            if (PROFANITY_WORDS_FILTER_URL.test(response.url()) && response.request().method() === "POST") {
+                responses.push(response);
+            }
+        };
+        this.page.on("response", observe);
+        try {
+            await action();
+            const rows = await this.waitForSortedRows(direction);
+            const unsuccessful = responses.find((response) => response.status() !== 200);
+            return {
+                sortOptionName: "word",
+                direction,
+                apiStatus: (unsuccessful ?? responses.at(-1))?.status() ?? null,
+                rows,
+                orderConsistent: null,
+            };
+        } finally {
+            this.page.off("response", observe);
+        }
     }
 
-    private async captureSort(
-        direction: "asc" | "desc",
-        responsePromise: Promise<Response | null>,
-    ): Promise<SortResult> {
+    private async waitForSortedRows(direction: "asc" | "desc"): Promise<Array<Record<string, unknown>>> {
         const arrow = direction === "asc" ? "↑" : "↓";
         await expect(this.appliedSortButton).toHaveText(new RegExp(`Sort By Word\\/Phrase ${arrow}`), {
             timeout: 10_000,
         });
 
-        const response = await responsePromise;
-        await this.page.waitForTimeout(400);
+        let rows: Array<Record<string, unknown>> = [];
+        await expect.poll(async () => {
+            if (await this.wordListLoading.isVisible()) return false;
+            rows = await this.readVisibleWordRows();
+            return rows.length > 0 && rows.slice(1).every((row, index) => {
+                const comparison = compareWords(String(rows[index].word ?? ""), String(row.word ?? ""));
+                return direction === "asc" ? comparison <= 0 : comparison >= 0;
+            });
+        }, { message: "Expected rendered words in " + direction + " order" }).toBe(true);
 
-        return {
-            sortOptionName: "word",
-            direction,
-            apiStatus: response?.status() ?? null,
-            rows: await this.readVisibleWordRows(),
-            orderConsistent: null,
-        };
+        return rows;
     }
 
     private async readVisibleWordRows(): Promise<Array<Record<string, unknown>>> {
@@ -556,14 +570,15 @@ export class ProfanityPage {
 
     async hasMoreThanOnePage(): Promise<boolean> {
         await this.table.expectHasRows();
-        const deadline = Date.now() + 10_000;
-        while (Date.now() < deadline) {
-            if (await this.nextPageButton.isEnabled().catch(() => false)) {
-                return true;
-            }
-            await this.page.waitForTimeout(250);
-        }
-        return false;
+        await expect(this.pageRangeLabel).toBeVisible();
+        await expect(this.wordListLoading).toBeHidden();
+        const range = await this.pageRangeLabel.innerText();
+        const match = range.match(/\d+-(\d+) of (\d+)/);
+        if (!match) throw new Error("Profanity list did not expose a readable pagination range.");
+        const hasNextPage = Number(match[1]) < Number(match[2]);
+        if (hasNextPage) await expect(this.nextPageButton).toBeEnabled();
+        else await expect(this.nextPageButton).toBeDisabled();
+        return hasNextPage;
     }
 
     private get pageRangeLabel(): Locator {

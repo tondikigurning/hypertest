@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { scenarioCatalog } from "../../server/modules/catalog/scenario-catalog.mjs";
 
 const cwd = process.env.BDD_PREFLIGHT_WORKSPACE ? join(process.env.BDD_PREFLIGHT_WORKSPACE, "e2e") : fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -11,6 +12,35 @@ if (ids.some((id) => !/^[A-Z]{2,4}_[A-Z0-9_]+_E2E_\d{3,4}$/.test(id))) {
   throw new Error("Supply exact scenario IDs or omit them to check all registered scenarios.");
 }
 
+function resolveExpectedSelection() {
+  if (!ids.length) return [];
+  const features = join(cwd, "tests", "bdd", "features");
+  const catalog = scenarioCatalog(features);
+  const fromBdd = createRequire(require.resolve("playwright-bdd"));
+  const { generateMessages } = fromBdd("@cucumber/gherkin");
+  const { IdGenerator, SourceMediaType } = fromBdd("@cucumber/messages");
+  const compiled = new Map();
+  return ids.map((id) => {
+    const matches = catalog.filter((entry) => entry.id === id);
+    if (matches.length !== 1) throw new Error(id + " must identify one source scenario. Found " + matches.length + ".");
+    const { file, line } = matches[0];
+    if (!compiled.has(file)) {
+      const envelopes = generateMessages(
+        readFileSync(join(features, file), "utf8"),
+        file,
+        SourceMediaType.TEXT_X_CUCUMBER_GHERKIN_PLAIN,
+        { includeSource: false, includeGherkinDocument: false, includePickles: true, newId: IdGenerator.uuid() },
+      );
+      if (envelopes.some((item) => item.parseError)) throw new Error("Unable to parse " + file);
+      compiled.set(file, envelopes.flatMap(({ pickle }) => pickle ? [pickle] : []));
+    }
+    const count = compiled.get(file).filter((pickle) => pickle.tags.some((tag) => tag.name === "@" + id)).length;
+    if (!count) throw new Error(id + " has no executable instances in " + file);
+    return { id, file, line, count };
+  });
+}
+
+const expected = resolveExpectedSelection();
 mkdirSync(join(cwd, "test-results"), { recursive: true });
 const output = mkdtempSync(join(cwd, "test-results", "preflight-"));
 const env = {
@@ -55,12 +85,20 @@ try {
   ], true));
   const specs = (suites) => suites.flatMap((suite) => [...(suite.specs ?? []), ...specs(suite.suites ?? [])]);
   const collected = specs(report.suites).filter((spec) => spec.tags?.some((tag) => /_E2E_\d+$/.test(tag)));
-  const missing = ids.filter((id) => !collected.some((spec) => spec.tags.includes(id) || spec.tags.includes("@" + id)));
-  if (!collected.length || missing.length) throw new Error("Missing executable selection: " + (missing.join(", ") || "no scenarios"));
-  if (ids.length) {
-    for (const { file, line, title, tests } of collected) {
-      console.log(JSON.stringify({ file, line, title, instances: tests.length }));
+  if (!collected.length) throw new Error("Playwright collected no tagged scenarios.");
+  for (const { id, file, line, count } of expected) {
+    const matches = collected.filter((spec) => spec.tags.some((tag) => tag.replace(/^@/, "") === id));
+    const expectedPath = "/tests/bdd/features/" + file + ".spec.js";
+    const instances = matches.flatMap((spec) => spec.tests.map(({ projectName }) => ({
+      title: spec.title,
+      project: projectName,
+    })));
+    const wrongPath = matches.some((spec) => !("/" + spec.file.replaceAll("\\", "/")).endsWith(expectedPath));
+    if (wrongPath || instances.length !== count || new Set(instances.map((instance) => instance.project)).size !== 1) {
+      throw new Error("Collection mismatch for " + id + " at " + file + ":" + line +
+        ". Expected " + count + " instances in one project, found " + instances.length + ".");
     }
+    console.log(JSON.stringify({ id, file, line, instances }));
   }
   console.log("E2E types and bindings passed. Collected " + collected.reduce((count, spec) => count + spec.tests.length, 0) + " tagged test instances.");
 } finally {

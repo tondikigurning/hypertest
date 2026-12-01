@@ -253,20 +253,16 @@ test("skill handoffs supply current system instructions without copying document
   assert.ok(requests[2].messages[0].content.includes(scenarioInstructions));
   assert.ok(!requests[2].messages[0].content.includes(prdInstructions));
   const scenarioPrompt = requests[2].messages[0].content;
-  assert.match(scenarioPrompt, /target at least three distinct supported scenarios/i);
-  assert.match(scenarioPrompt, /split a flow when scenario volume, complexity/i);
-  assert.match(scenarioPrompt, /PRD-supported mutation success.*exact E2E-owned record.*without a live mutation/i);
-  assert.match(
-    scenarioPrompt,
-    /resume remaining feasible scenario authoring and reviews before activating write-e2e-code/i,
-  );
+  assert.doesNotMatch(scenarioPrompt, /at least three distinct|up to 12 flows|checks remain unavailable/i);
+  assert.match(scenarioPrompt, /check_draft for offline types, bindings and collection/);
+  assert.match(scenarioPrompt, /approves the cumulative feature snapshot/);
 
   const resumed = resumeSession();
   await resumed.send("Continue.");
   await waitFor(resumed, (state) => !state.busy);
   const restored = requests.at(-1);
   assert.ok(restored.messages[0].content.includes(scenarioInstructions));
-  assert.match(restored.messages[0].content, /continue all feasible unfinished scenario work/i);
+  assert.match(restored.messages[0].content, /next unfinished action/i);
   const results = restored.messages.filter((message) => message.role === "tool");
   assert.deepEqual(
     results.map((message) => JSON.parse(message.content)),

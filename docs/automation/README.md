@@ -93,13 +93,10 @@ The default workflow uses the review gates below. When an approval is pending, *
    specific gap. A supported create, edit, rename or delete needs an outcome-asserting successful mutation; cancellation
    alone does not cover it. Draft PRD-supported successful mutations against an exact E2E-owned record even when
    live submission, provisioning or cleanup remains unverified; record those gaps separately. Owned-data, live-approval
-   and scenario-review rules still apply. Target at least three distinct supported scenarios per flow and author all
-   further supported outcomes; explain specific evidence gaps when fewer are supportable, without inventing duplicates.
-   Start with up to 12 flows per batch; larger inventories use balanced batches targeting 8–12 flows each. Split a
-   batch or flow when scenario volume, complexity or a concrete host/evidence constraint warrants smaller reviews,
-   and carry every remaining branch forward. The ordered
-   batch plan and blocked or deferred branches are recorded in `.exploration.md`; PRD/actual
-   discrepancies belong in `.flows.md` gaps.
+   and scenario-review rules still apply. Choose scenarios by distinct business outcomes and regression risk.
+   Start with a group that shares setup or a consequential transition and size the review by evidence and effort.
+   Record the ordered groups and blocked or deferred branches in `.exploration.md`. Record PRD/actual discrepancies
+   in the Gaps section of `.flows.md`.
 4. Q-Rex writes one scenario batch and stops for review. Review the request in **Chat**, inspect the preview and diff in **Changes**, then use
    **Approve scenario changes** in either view. Chat answers, PRD review and flow confirmation do not replace
    this approval. A changed scenario snapshot invalidates approval for implementation and execution.
@@ -162,15 +159,24 @@ Skill edits in the explorer checkout are not injected into existing committed-ba
 From the repository root run `pnpm --filter e2e preflight <scenario-id> [<scenario-id> ...]`.
 It checks E2E types, generates bindings into a dedicated temporary directory, and lists matching
 Playwright instances without logging in, executing scenarios, syncing the catalog, or uploading evidence.
-Omit IDs to check all registered features. The selection summary is a collection check, not a live
-result or authorization. Match source paths and outline examples against the reviewed scope before execution.
+Omit IDs to check all registered features. When IDs are provided, preflight requires one source scenario
+per ID and checks that Playwright collected the expected number of Gherkin instances from its feature.
+The summary includes the feature line and collected project. Compare it with the reviewed scope before execution.
 Run preflight after the first shared step, fixture or page-object change, and again on the completed selection.
+
+For the terminal Survey Template Manager pilot, set `E2E_SURVEY_REPORT_TEMPLATE_NAME` in
+`e2e/.env.local` to the exact name of a dedicated QA template with responses. The report/export scenario
+reads the template without changing it. Without that configuration the scenario uses the existing discovery path.
 
 For comparable pilot sessions record host/model/effort, exact source and selection, phase start/end times,
 review wait, peak input/context and compaction where observable, check/run time and each first-attempt result.
-Use Report Templates for list/readiness and Knowledge Management for lifecycle setup. Count eligible skips,
-blocked and unrun instances in the denominator. Report external results only for a matching draft snapshot.
+To measure the smaller authoring workflow, compare the `168e1ca` instructions with the current instructions
+on equivalent Profanity and Survey Template Manager tasks in each host. Hold outcomes, review decisions,
+environment and data conditions comparable. Record source reads and browser calls, whether the full request
+finished in one session, and any lost assertion or scope. Count eligible skips, blocked and unrun instances
+in the denominator. Report external results only for a matching draft snapshot.
 Q-Rex exposes the same checks through `check_draft` in the code phase. Docker runs the check with networking disabled and without browser credentials.
+
 ## Verification
 
 From the repository root (use `pnpm.cmd` if PowerShell blocks the `.ps1` shim):

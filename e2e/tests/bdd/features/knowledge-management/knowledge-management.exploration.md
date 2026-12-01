@@ -108,101 +108,6 @@
 | E2 observed cancel-without-submit branch | `knowledge-management/functional.feature` — `TEN_KMG_CRT_E2E_005` | Empty creation wizard closes to article list without submitting. | covered |
 | E1 observed article search/filter controls | `knowledge-management/functional.feature` — `TEN_KMG_SFI_E2E_001` | Search and Add Filters/Status availability asserted; applied behavior remains unverified. | partial |
 
-#### Scenario contract (exact)
-
-Feature-level tags/background: none. Exact selected scenario text:
-
-```gherkin
-@TEN_KMG_CRT_E2E_001 @smoke @flow:TEN_KMG_CREATE_FLOW @type:positive
-Scenario: Author creates a draft article
-  Given the author has selected an available entity and CTS category
-  When the author creates an internal article with a unique E2E title, description, and content
-  Then the article list shows that title as version 1 Draft
-  And the article detail shows the saved content
-
-@TEN_KMG_CRT_E2E_004 @regression @flow:TEN_KMG_CREATE_FLOW @type:ui-interaction
-Scenario: Selecting an entity enables the article category field
-  Given the author is on the article creation Details step
-  And the CTS Category field is disabled
-  When the author selects the available Converge entity
-  Then the CTS Category field becomes enabled
-
-@TEN_KMG_CRT_E2E_002 @regression @flow:TEN_KMG_CREATE_FLOW @type:negative
-Scenario: Article details cannot advance when required fields are empty
-  Given the author is on the article creation Details step
-  When the author selects Next with all Details fields empty
-  Then the Details step remains open
-  And the form shows "Article Name is required"
-  And the form shows "Entity is required"
-  And the form shows "CTS Category is required"
-  And the form shows "Description is required"
-  And the form shows "Visibility is required"
-
-@TEN_KMG_CRT_E2E_005 @regression @flow:TEN_KMG_CREATE_FLOW @type:ui-interaction
-Scenario: Author cancels article creation before saving
-  Given the author is on the article creation Details step
-  When the author selects Cancel without submitting the form
-  Then the article creation wizard closes
-  And the article list is shown
-
-@TEN_KMG_CRT_E2E_003 @regression @flow:TEN_KMG_CREATE_FLOW @type:negative
-Scenario: Article content cannot advance when empty
-  Given the author has completed article Details and is on the Content step
-  When the author selects Next without adding content
-  Then the Content step remains open
-  And the form shows "Please add some content to proceed."
-
-@TEN_KMG_REV_E2E_001 @smoke @flow:TEN_KMG_REVIEW_FLOW @type:positive
-Scenario: Author submits a draft for approval
-  Given an E2E-owned article is in Draft status
-  When the author confirms Approval for that article
-  Then the same article appears in Pending Approval
-
-@TEN_KMG_REV_E2E_002 @smoke @flow:TEN_KMG_REVIEW_FLOW @type:positive
-Scenario: Approver publishes a draft immediately
-  Given an E2E-owned draft article is awaiting approval
-  When the approver saves the immediate approval and publication decision
-  Then the same article appears as Published with an Active badge
-
-@TEN_KMG_EDT_E2E_001 @smoke @flow:TEN_KMG_EDIT_FLOW @type:positive
-Scenario: Publishing an updated article creates an active later version
-  Given an E2E-owned article has a Published version 1
-  When the author creates and publishes version 2 with updated content
-  Then version 2 appears Published with an Active badge
-  And version 1 appears in Superseded
-
-@TEN_KMG_ARC_E2E_001 @smoke @flow:TEN_KMG_ARCHIVE_FLOW @type:positive
-Scenario: Author archives a published article
-  Given an E2E-owned article is Published
-  When the author confirms Archive for that article
-  Then the article disappears from Published
-  And the same article appears in Archived
-  And the success message is "Article \"<article title>\" archived successfully."
-
-@TEN_KMG_ARC_E2E_002 @regression @flow:TEN_KMG_ARCHIVE_FLOW @type:positive
-Scenario: Author restores an archived article
-  Given an E2E-owned article is Archived
-  When the author confirms Unarchive for that article
-  Then the same article appears in Published
-  And the article disappears from Archived
-
-@TEN_KMG_LST_E2E_001 @smoke @flow:TEN_KMG_LIST_DETAIL_FLOW @type:positive
-Scenario: Article list exposes its lifecycle status views
-  When the user opens the Knowledge Management article list
-  Then the list offers Published, All, Draft, Pending Approval, Need Revision, Superseded, and Archived views
-
-@TEN_KMG_LST_E2E_002 @smoke @flow:TEN_KMG_LIST_DETAIL_FLOW @type:positive
-Scenario: Article detail shows the content saved in its draft
-  Given an E2E-owned article has been created as a draft
-  When the user opens that article's detail
-  Then the detail shows the content saved for the article
-
-@TEN_KMG_SFI_E2E_001 @regression @flow:TEN_KMG_SEARCH_FILTER_FLOW @type:ui-interaction
-Scenario: Article list exposes search and status filtering
-  When the user opens Add Filters on the article list
-  Then the filter choices include Status
-  And the article list provides a search field
-```
 - Remaining branches: attachment/media creation; category/tag browsing; duplicate-title behavior; unsaved-change exit beyond the empty Cancel path; review revision request and role separation; archive role rules and consumer search effects; applied filters/search result assertions; pagination/sort; role-specific portals, case linking, escalation guidance, reports, distribution APIs and operations. Continue live evidence discovery for accessible branches; obtain missing roles, portal/API access and operational targets for blocked branches. No defect ticket supplied. No mock scenarios authored because no reviewed mock contracts or API error contract were evidenced.
 
 #### Terminal scenario review
@@ -254,98 +159,9 @@ Scenario: Article list exposes search and status filtering
 | E4 observed archive decisions | `knowledge-management/functional.feature` — `TEN_KMG_ARC_E2E_003`–`004` | Canceling Archive preserves Published; canceling Unarchive preserves Archived. | covered |
 | E4 observed Delete row action (outside confirmed flow inventory) | none | Row action was visible but not selected; PRD does not describe deletion. Product decision and separate flow confirmation are required. | unverified |
 
-#### Exact scenarios added in Batch 2
+#### Scenario source
 
-```gherkin
-@TEN_KMG_REV_E2E_003 @regression @flow:TEN_KMG_REVIEW_FLOW @type:ui-interaction
-Scenario: User cancels draft submission for approval
-  Given an E2E-owned article is in Draft status
-  When the user cancels the Submit For Approval confirmation
-  Then the same article remains in Draft
-
-@TEN_KMG_REV_E2E_004 @regression @flow:TEN_KMG_REVIEW_FLOW @type:ui-interaction
-Scenario: User cancels a pending approval decision
-  Given an E2E-owned article is in Pending Approval
-  When the user cancels the Approval Article decision
-  Then the same article remains in Pending Approval
-
-@TEN_KMG_REV_E2E_005 @regression @flow:TEN_KMG_REVIEW_FLOW @type:positive
-Scenario: User requests a revision with feedback
-  Given an E2E-owned article is in Pending Approval
-  When the user requests a revision with a comment
-  Then the article appears as Needs Revision
-  And the comment appears in the article's edit comments
-
-@TEN_KMG_REV_E2E_006 @regression @flow:TEN_KMG_REVIEW_FLOW @type:positive
-Scenario: User resubmits an article after revision
-  Given an E2E-owned article is in Needs Revision with updated content
-  When the user confirms Submit For Approval
-  Then the same article appears in Pending Approval
-
-@TEN_KMG_EDT_E2E_002 @regression @flow:TEN_KMG_EDIT_FLOW @type:positive
-Scenario: User updates an article after a revision request
-  Given an E2E-owned article is in Needs Revision with reviewer feedback
-  When the user saves updated article content
-  Then the article detail shows the updated content
-  And the article remains in Needs Revision
-
-@TEN_KMG_ARC_E2E_003 @regression @flow:TEN_KMG_ARCHIVE_FLOW @type:ui-interaction
-Scenario: User cancels archiving a published article
-  Given an E2E-owned article is Published
-  When the user cancels the Archive confirmation
-  Then the same article remains in Published
-
-@TEN_KMG_ARC_E2E_004 @regression @flow:TEN_KMG_ARCHIVE_FLOW @type:ui-interaction
-Scenario: User cancels restoring an archived article
-  Given an E2E-owned article is Archived
-  When the user cancels the Unarchive confirmation
-  Then the same article remains in Archived
-
-@TEN_KMG_LST_E2E_003 @regression @flow:TEN_KMG_LIST_DETAIL_FLOW @type:positive
-Scenario: Article revision history identifies the active version
-  Given an E2E-owned article has a Published version 2 and a Superseded version 1
-  When the user opens the article's Revision tab
-  Then the revision history lists versions 1 and 2
-  And version 2 is marked Active
-
-@TEN_KMG_LST_E2E_004 @regression @flow:TEN_KMG_LIST_DETAIL_FLOW @type:positive
-Scenario: User previews content from an earlier article version
-  Given an E2E-owned article has more than one version
-  When the user selects an earlier version in the revision history
-  Then the version preview shows that version's saved content
-
-@TEN_KMG_SFI_E2E_002 @regression @flow:TEN_KMG_SEARCH_FILTER_FLOW @type:positive
-Scenario: User searches for an E2E-owned article by title
-  Given an E2E-owned article has a known unique title
-  When the user searches for that exact title
-  Then the matching article appears in the search results
-
-@TEN_KMG_SFI_E2E_003 @regression @flow:TEN_KMG_SEARCH_FILTER_FLOW @type:negative
-Scenario: Search with no matching article shows an empty state
-  When the user searches for a title that matches no article
-  Then the article list shows "No Data Available"
-  And the list has no article results
-
-@TEN_KMG_SFI_E2E_004 @regression @flow:TEN_KMG_SEARCH_FILTER_FLOW @type:positive
-Scenario: User filters the article list by Published status
-  Given the user is viewing the All article list
-  When the user applies the Status filter for Published
-  Then the results include Published articles
-  And the results exclude Superseded articles
-
-@TEN_KMG_ORG_E2E_001 @regression @flow:TEN_KMG_ORGANIZE_FLOW @type:positive
-Scenario: User filters articles by category
-  Given an E2E-owned article belongs to a category under Complaint
-  When the user filters the article list by the Complaint category
-  Then the results include the E2E-owned article
-  And its category path is under Complaint
-
-@TEN_KMG_CNS_E2E_001 @regression @flow:TEN_KMG_CONSUME_FLOW @type:positive
-Scenario: User reads the content of a published article
-  Given an E2E-owned article is Published with saved content
-  When the user opens the article's Article tab
-  Then the article tab shows the published content
-```
+Review the 14 additions in [functional.feature](functional.feature) using the batch scope and accepted snapshot below.
 
 - Other scenarios in the current feature: the 13 original scenarios and their exact text are retained unchanged in the “Scenario contract (exact)” block under Batch 1 above. The combined blocks describe all 27 scenarios in the current file.
 - Remaining branches and next actions: Create has duplicate-title, media/attachment and populated-form exit behavior unverified; explore only with safe E2E-owned data. Edit has ordinary field/attachment alternatives unverified; inspect editable fields before adding distinct outcomes. Review has actor/role separation unverified; obtain role-specific accounts. Archive consumer-search effects and permission rules need a consumer account. List/detail still needs sort order and pagination evidence; do not author sort behavior until row order is observed. Search/filter still needs suggestions and additional filter semantics. Organize still needs category browsing and tag behavior. Consume still needs agent/customer portals, public-only visibility, mobile/language/media evidence. `TEN_KMG_CASE_LINK_FLOW` needs safe case access; `TEN_KMG_ESCALATION_GUIDANCE_FLOW` needs the guidance entry point and rules; `TEN_KMG_ACCESS_FLOW` needs role accounts; `TEN_KMG_ADMIN_FLOW` needs settings/category/tag administration access; `TEN_KMG_REPORTING_FLOW` needs reporting access/data; `TEN_KMG_DISTRIBUTION_FLOW` needs a supported external API contract and credentials. These six flows remain pending in `.flows.md` and have no scenario tags in this file.
@@ -353,7 +169,7 @@ Scenario: User reads the content of a published article
 
 #### Terminal scenario review
 
-- Accepted manually on 2026-11-24; reviewer identity not recorded. Exact approved batch: the 14 additions above plus the 13 unchanged scenarios under Batch 1, in `e2e/tests/bdd/features/knowledge-management/functional.feature`, totaling 27 scenarios across 8 represented confirmed flows. Raw-byte SHA-256 for the complete approved feature file: `EBB9FD3769E5CDCE923726566C565240CA68D9464A9B4E739EC83CD68FBB78D3`. The current file digest was recalculated before implementation and matches this approved snapshot. This records scenario approval only; it does not grant live-data mutation approval or establish an execution result.
+- Accepted manually on 2026-11-24; reviewer identity not recorded. Exact approved batch: the 14 additions recorded in the Batch 2 scope plus the 13 unchanged scenarios under Batch 1, in `e2e/tests/bdd/features/knowledge-management/functional.feature`, totaling 27 scenarios across 8 represented confirmed flows. Raw-byte SHA-256 for the complete approved feature file: `EBB9FD3769E5CDCE923726566C565240CA68D9464A9B4E739EC83CD68FBB78D3`. The current file digest was recalculated before implementation and matches this approved snapshot. This records scenario approval only; it does not grant live-data mutation approval or establish an execution result.
 
 ### Phase 1 implementation handoff — 2026-11-24
 
