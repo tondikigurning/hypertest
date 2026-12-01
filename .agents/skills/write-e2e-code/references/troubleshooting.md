@@ -4,6 +4,8 @@ Symptoms are leads, not established causes. First use [failure diagnosis](../../
 
 For terminal runs, use the first failing Playwright step, call log and available private HTML report/trace. For explorer runs, inspect available per-run step events and test error before using the result JSON, which can reduce errors to `Scenario failed.` Q-Rex draft results identify the first failed step where available. If the error is insufficient, inspect only that transition with supported browser tooling, or request exact private diagnostics for the matching snapshot through the external handoff.
 
+Start with existing matching diagnostics before reproducing. Include authentication and fixture teardown when identifying the first failure; group affected scenarios by shared transition. Terminal preflight generates into a temporary directory, so it does not by itself prepare the normal generated tests for direct Playwright runs. Inspect the runner and current generated output before reuse, avoid concurrent generation with the local runner, and select a focused run with task-owned artifacts where supported. Repeat preflight when relevant inputs or final selection change. Q-Rex uses its isolated tools and separate data-safety decision; attached explorer results describe the checkout and must be matched to the draft before relying on them. A repeated identical failure needs a new discriminating observation before another retry.
+
 | Symptom | Evidence to check | Supported correction |
 | --- | --- | --- |
 | Step not found | Exact feature text/parameter format, binding imports and configured paths | Match the contract and register the actual path; collect the exact selection. |

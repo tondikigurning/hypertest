@@ -23,6 +23,7 @@ For scoped work, read the [shared workflow contract](references/workflow-contrac
 | --- | --- |
 | Strategy, commands, IDs/tags, coverage or onboarding | Explain from the source map; use the teaching guidance below |
 | Run selected BDD, reproduce failures, investigate flakes, sync catalog | Follow testing operations; apply authoring specialists if repairs change their artifacts |
+| Fix failed, broken or flaky E2E automation, including a plain-language request with a run or scenario attached | Apply [write-e2e-code](../write-e2e-code/SKILL.md) and start with available failure evidence; distinguish a request only to explain or rerun |
 | Discover/audit business journeys or change scenario intent | Apply [write-e2e-scenarios](../write-e2e-scenarios/SKILL.md): parent PRD, live discovery, flow confirmation and scenario review |
 | Create/import/refresh/review product context | Apply [write-prd](../write-prd/SKILL.md): provenance, exploration and PRD review |
 | Implement existing baseline or reviewed Gherkin, or repair steps/POMs/COMs/fixtures/mocks | Apply [write-e2e-code](../write-e2e-code/SKILL.md); assess baseline eligibility and host write gates, and preserve scenario intent and IDs |

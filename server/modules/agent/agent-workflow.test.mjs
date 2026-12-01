@@ -270,6 +270,23 @@ test("skill handoffs supply current system instructions without copying document
   );
 });
 
+test("repair requests can switch from a previous specialist to the code workflow", async (t) => {
+  const { session, requests } = await workflow(t, [
+    { tool: "use_skill", input: { skill: "write-prd" } },
+    { text: "PRD work complete." },
+    { tool: "use_skill", input: { skill: "write-e2e-code" } },
+    { text: "Inspecting the failure." },
+  ]);
+  await session.send("Review the PRD.");
+  await waitFor(session, (state) => !state.busy);
+  await session.send("Tolong perbaiki automation yang gagal.");
+  await waitFor(session, (state) => !state.busy);
+  const repairRequest = requests.at(-2);
+  assert.match(repairRequest.messages[0].content, /Active workflow instructions: write-prd/);
+  assert.match(repairRequest.messages[0].content, /fix failing, broken or flaky E2E automation/);
+  assert.match(requests.at(-1).messages[0].content, /Active workflow instructions: write-e2e-code/);
+});
+
 test("the next turn is told that the previous turn was stopped", async (t) => {
   const responses = [
     { tool: "ask_user", input: { question: "Continue?", options: [], isSecret: false } },

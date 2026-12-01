@@ -63,6 +63,7 @@ describes a draft hosted product; use the README and implementation to understan
   preference.
 - For E2E changes follow the relevant `write-e2e-scenarios` or `write-e2e-code` workflow. Preserve stable
   scenario IDs and generated artifacts.
+- For plain-language requests to fix failing or flaky E2E automation, apply `write-e2e-code` and use the available failure evidence and selected scope. Respect requests limited to explanation or rerunning.
 - From the repository root, run the checks appropriate to the change:
 
   ```sh

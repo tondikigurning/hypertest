@@ -1,6 +1,6 @@
 ---
 name: write-e2e-code
-description: Implement approved or eligible existing Gherkin and maintain steps, Page Objects, components, fixtures and mocks without changing scenario intent; continue after scenario review.
+description: Diagnose and repair failed or flaky E2E automation tests; implement eligible Gherkin and maintain steps, Page Objects, fixtures and mocks while preserving scenario intent.
 ---
 
 # Write E2E Code
@@ -8,6 +8,12 @@ description: Implement approved or eligible existing Gherkin and maintain steps,
 Complete all eligible scenarios in the requested scope as reusable steps/POMs/COMs and fixtures, preserving assertions and permanent IDs. Continue independent feasible work when one scenario is blocked; a representative pass does not finish a batch.
 
 Apply the [shared workflow contract](../ask-qa/references/workflow-contract.md), especially **Continue and resume** and **Read only what the next action needs**, [exploration reuse](../ask-qa/references/exploration-context.md), [E2E conventions](../write-e2e-scenarios/references/e2e-conventions.md) and [data safety](../write-e2e-scenarios/references/data-safety.md). Reuse instructions, source maps, contracts and evidence already in context; read only missing/changed material. Review, command/file permission, live-data authorization and execution evidence remain separate.
+
+## Repair reported failures
+
+For a request to fix failing or flaky automation, start with the supplied selection, run results, logs, attachments and conversation. Identify exact source instances, environment and matching revision or patch, and distinguish stale or incomplete evidence. Inspect the first failing phase, including authentication, setup and teardown, then the relevant binding, helper and callers. Group failures sharing a transition and use [troubleshooting](references/troubleshooting.md) for host-specific diagnostics. Investigate runner or product causes where evidence points there. Read PRD or explore the browser only when needed to resolve intent or an evidence gap. If the target remains ambiguous after using available context, ask a focused question.
+
+Fix the earliest evidenced shared cause, then verify a safe representative before expanding to affected instances. Reconcile uncertain mutations before retrying. Reuse matching checks and generation only when their inputs and output remain valid. After the final change verify the requested eligible scope and affected callers, and report first attempts, retries and pending cases separately. Preserve scenario intent and host review and data-safety boundaries.
 
 ## 1. Resolve eligibility and resume
 
