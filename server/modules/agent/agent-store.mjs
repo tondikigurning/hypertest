@@ -19,15 +19,27 @@ export async function hasAnyProviderCredentials() {
   return rows.length > 0;
 }
 
-export async function listProviderCredentials(userId) {
+export async function listProviderCredentials(userId, { includeApiKeys = false } = {}) {
   const rows = await database()
     .select({
       provider: agentProviderCredentials.provider,
       baseUrl: agentProviderCredentials.baseUrl,
+      ...(includeApiKeys ? { encryptedApiKey: agentProviderCredentials.encryptedApiKey } : {}),
     })
     .from(agentProviderCredentials)
     .where(eq(agentProviderCredentials.userId, userId));
-  return rows.map(({ provider, baseUrl }) => ({ provider, baseUrl, configured: true }));
+  return rows.map(({ provider, baseUrl, encryptedApiKey }) => {
+    let apiKey;
+    if (includeApiKeys && encryptedApiKey) {
+      try {
+        const decrypted = decryptAgentSecret(encryptedApiKey);
+        apiKey = decrypted === noLocalApiKey ? "" : decrypted;
+      } catch {
+        // Keep settings accessible so the user can replace an unreadable key.
+      }
+    }
+    return { provider, baseUrl, configured: true, ...(apiKey !== undefined ? { apiKey } : {}) };
+  });
 }
 
 export async function getProviderCredential(userId, provider) {
