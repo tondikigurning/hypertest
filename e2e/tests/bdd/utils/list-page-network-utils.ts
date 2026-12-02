@@ -20,8 +20,6 @@ import {
     USER_GROUPS_LIST_PATH,
     USERS_FILTER_API,
     USERS_LIST_PATH,
-    WORK_ORDERS_FILTER_API,
-    WORK_ORDERS_LIST_PATH,
 } from "./list-page-constants";
 import { dismissTencentWorkbenchIfPresent } from "./tencent-workbench-utils";
 
@@ -61,12 +59,6 @@ const LIST_CONFIG: Record<
         filterApi: PERMISSION_SETS_FILTER_API,
         filterUrl: /\/iam\/tenant\/permission-sets\/filter/,
         detailUrl: /\/iam\/tenant\/permission-sets\/(?!filter(?:\?|$))[^/?#]+(?:\?.*)?$/,
-    },
-    "work-orders": {
-        listPath: WORK_ORDERS_LIST_PATH,
-        filterApi: WORK_ORDERS_FILTER_API,
-        filterUrl: /\/workforcemgmt\/tenant\/work-orders\/filter/,
-        detailUrl: /\/workforcemgmt\/tenant\/work-orders\/(?!filter(?:\?|$))[^/?#]+(?:\?.*)?$/,
     },
     "survey-template-manager": {
         listPath: SURVEY_TEMPLATE_MANAGER_LIST_PATH,
