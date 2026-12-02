@@ -289,7 +289,17 @@ test("repair requests can switch from a previous specialist to the code workflow
 
 test("the next turn is told that the previous turn was stopped", async (t) => {
   const responses = [
-    { tool: "ask_user", input: { question: "Continue?", options: [], isSecret: false } },
+    {
+      tool: "ask_user",
+      input: {
+        question: "Continue?",
+        options: [
+          { label: "Continue", description: "Continue the workflow.", recommended: true },
+          { label: "Stop", description: "Stop here.", recommended: false },
+        ],
+        isSecret: false,
+      },
+    },
     { text: "I will inspect the saved draft." },
   ];
   const { session, requests } = await workflow(t, responses);
@@ -827,9 +837,38 @@ test("browser locator inspection stays read-only and CLI option overrides are re
   assert.equal(calls.length, 1);
 });
 
+test("interview questions require options and an explained recommendation", async () => {
+  let presented = 0;
+  const agentTools = createAgentTools({
+    requestUserInput: async () => {
+      presented++;
+      return "answer";
+    },
+  });
+  const ask = (options) => agentTools.ask_user.execute({ question: "Which priority?", options, isSecret: false });
+  const recommended = { label: "Main journeys", description: "Covers the main scope first.", recommended: true };
+  const alternative = { label: "Specific journey", description: "Focuses on one journey.", recommended: false };
+  await assert.rejects(ask([]), /at least two options/);
+  await assert.rejects(ask([recommended, { ...alternative, recommended: true }]), /exactly one/);
+  await assert.rejects(ask([{ ...recommended, description: " " }, alternative]), /Explain the reason/);
+  assert.equal(presented, 0);
+  assert.equal(await ask([recommended, alternative]), "answer");
+  assert.equal(presented, 1);
+});
+
 test("answers use browser configuration saved while an agent question is pending", async (t) => {
   const responses = [
-    { tool: "ask_user", input: { question: "Configure Variables?", options: [], isSecret: false } },
+    {
+      tool: "ask_user",
+      input: {
+        question: "Configure Variables?",
+        options: [
+          { label: "Configure", description: "Provide the required configuration.", recommended: true },
+          { label: "Skip", description: "Leave it unresolved.", recommended: false },
+        ],
+        isSecret: false,
+      },
+    },
     { tool: "playwright_cli", input: { action: "snapshot" } },
     { text: "Explored." },
   ];
