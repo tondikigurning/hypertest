@@ -8,8 +8,15 @@ import { createBdd } from "playwright-bdd";
 import { expect, test } from "../../fixtures/base.fixture";
 import { armListResponseProbe, ensureListResponseTracking, registerListFilterHandler } from "../../utils/list-page-network-utils";
 import { WORK_ORDERS_CREATE_API, WORK_ORDERS_FILTER_API, WORK_ORDERS_LIST_PATH } from "../../utils/list-page-constants";
+import { e2eValue } from "../../utils/e2e-test-data";
 
 const { Given, When, Then } = createBdd(test);
+
+function requiresE2EOwnedWorkOrder(testInfo: TestInfo): boolean {
+    return testInfo.tags.some((tag) =>
+        /^@TEN_WKO_(?:CAN|PRI|RSC|RSM|ASN|RAS|UAS|TRF|OHD|RTN|SPL)_E2E_002$/.test(tag),
+    );
+}
 
 // ─── Navigation Givens ───────────────────────────────────────────────────
 
@@ -78,22 +85,22 @@ When("the user confirms the work order creation", async ({ workOrdersCreatePage 
 });
 
 When("the user searches for a case reference that does not exist", async ({ workOrdersCreatePage }) => {
-    const uniqueRef = "NO-REF-" + Date.now();
+    const uniqueRef = e2eValue("work order reference");
     await workOrdersCreatePage.searchCaseReference(uniqueRef);
 });
 
-When("the user retrieves an account number from completed work orders", async ({ workOrdersCreatePage }) => {
-    await workOrdersCreatePage.getAccountNumberFromCompletedWO();
+When("the user retrieves an account number from completed work orders", async ({ workOrdersCreatePage, $testInfo }) => {
+    await workOrdersCreatePage.getAccountNumberFromCompletedWO($testInfo as TestInfo);
 });
 
 When("the user proceeds without a case reference", async ({ workOrdersCreatePage }) => {
     await workOrdersCreatePage.proceedWithoutReference();
 });
 
-When("the user fills the Account Number", async ({ workOrdersCreatePage }) => {
+When("the user fills the Account Number", async ({ workOrdersCreatePage, $testInfo }) => {
     const accountNumber = workOrdersCreatePage.lastAccountNumber;
     if (!accountNumber) throw new Error("No account number stored");
-    await workOrdersCreatePage.fillAccountNumber(accountNumber);
+    await workOrdersCreatePage.fillAccountNumber(accountNumber, $testInfo as TestInfo);
 });
 
 When("the user selects the Converge MSP", async ({ workOrdersCreatePage }) => {
@@ -183,14 +190,26 @@ Then("the not-found confirmation dialog is not visible", async ({ workOrdersCrea
 });
 
 When("the user opens the first work order row actions menu", async ({ workOrdersPage, $testInfo }) => {
+    const testInfo = $testInfo as TestInfo;
     const rowCount = await workOrdersPage.table.rows.count();
     if (rowCount === 0) {
-        ($testInfo as TestInfo).skip(true, "No work orders in the list.");
+        testInfo.skip(true, "No work orders in the list.");
+        return;
     }
-    await workOrdersPage.table.openRowMenu(0);
+    const actionRowIndex = requiresE2EOwnedWorkOrder(testInfo)
+        ? await workOrdersPage.findE2EOwnedRowIndex()
+        : 0;
+    if (actionRowIndex < 0) {
+        testInfo.skip(true, "No E2E-owned work order is available in this pipeline; seed work orders are read-only.");
+        return;
+    }
+    workOrdersPage.actionRowIndex = actionRowIndex;
+    await workOrdersPage.table.openRowMenu(actionRowIndex);
 });
 
 When("the user clicks {string} from any visible row", async ({ page, workOrdersPage, $testInfo }, menuItemLabel: string) => {
+    const testInfo = $testInfo as TestInfo;
+    const requiresOwnedTarget = requiresE2EOwnedWorkOrder(testInfo);
     // For Split WO: find row with comma in product_names from API response
     if (/split/i.test(menuItemLabel)) {
         let body = workOrdersPage.lastFilterResponse;
@@ -209,7 +228,8 @@ When("the user clicks {string} from any visible row", async ({ page, workOrdersP
         if (rows.length > 0) {
             for (let r = 0; r < rows.length; r++) {
                 const combined = [rows[r]?.product_name ?? "", rows[r]?.product_names ?? ""].filter(Boolean).join(", ");
-                if (combined.includes(",")) { targetIdx = r; break; }
+                const rowText = (await workOrdersPage.table.rows.nth(r).innerText().catch(() => "")).trim();
+                if (combined.includes(",") && (!requiresOwnedTarget || /\bE2E\b/i.test(rowText))) { targetIdx = r; break; }
             }
         }
         if (targetIdx >= 0) {
@@ -227,6 +247,8 @@ When("the user clicks {string} from any visible row", async ({ page, workOrdersP
         // Fallback: iterate rows using the existing openRowMenu + check
         const openMenu = page.locator('[data-slot="dropdown-menu-content"][role="menu"][data-state="open"]');
         for (let i = 0; i < await workOrdersPage.table.rows.count(); i++) {
+            const rowText = (await workOrdersPage.table.rows.nth(i).innerText().catch(() => "")).trim();
+            if (requiresOwnedTarget && !/\bE2E\b/i.test(rowText)) continue;
             const btn = workOrdersPage.table.rowActionsButton(i);
             if (!(await btn.isVisible().catch(() => false))) continue;
             await page.keyboard.press("Escape");
@@ -238,18 +260,25 @@ When("the user clicks {string} from any visible row", async ({ page, workOrdersP
             }).toPass({ timeout: 15_000, intervals: [400, 800, 1_500] });
             const item = page.getByRole("menuitem", { name: menuItemLabel });
             if (!(await item.isVisible().catch(() => false))) { await page.keyboard.press("Escape"); continue; }
+            workOrdersPage.actionRowIndex = i;
             await expect(async () => {
                 if (!(await item.isVisible().catch(() => false))) throw new Error("Menu not visible");
                 await item.click({ force: true, timeout: 3_000 });
             }).toPass({ timeout: 15_000, intervals: [400, 800, 1_500] });
             return;
         }
-        ($testInfo as TestInfo).skip(true, "No row with Split Work Order action found.");
+        if (requiresOwnedTarget) {
+            testInfo.skip(true, "No E2E-owned work order with a split option is available; seed work orders are read-only.");
+        } else {
+            testInfo.skip(true, "No row with Split Work Order action found.");
+        }
         return;
     }
     // Non-split: iterate rows to find the menuitem
     const openMenu = page.locator('[data-slot="dropdown-menu-content"][role="menu"][data-state="open"]');
     for (let i = 0; i < await workOrdersPage.table.rows.count(); i++) {
+        const rowText = (await workOrdersPage.table.rows.nth(i).innerText().catch(() => "")).trim();
+        if (requiresOwnedTarget && !/\bE2E\b/i.test(rowText)) continue;
         const btn = workOrdersPage.table.rowActionsButton(i);
         if (!(await btn.isVisible().catch(() => false))) continue;
         await page.keyboard.press("Escape");
@@ -261,17 +290,42 @@ When("the user clicks {string} from any visible row", async ({ page, workOrdersP
         }).toPass({ timeout: 15_000, intervals: [400, 800, 1_500] });
         const item = page.getByRole("menuitem", { name: menuItemLabel });
         if (!(await item.isVisible().catch(() => false))) { await page.keyboard.press("Escape"); continue; }
+        workOrdersPage.actionRowIndex = i;
         await expect(async () => {
             if (!(await item.isVisible().catch(() => false))) throw new Error("Menu not visible");
             await item.click({ force: true, timeout: 3_000 });
         }).toPass({ timeout: 15_000, intervals: [400, 800, 1_500] });
         return;
     }
-    ($testInfo as TestInfo).skip(true, `No row with "${menuItemLabel}" action found.`);
+    if (requiresOwnedTarget) {
+        testInfo.skip(true, `No E2E-owned work order with "${menuItemLabel}" is available; seed work orders are read-only.`);
+    } else {
+        testInfo.skip(true, `No row with "${menuItemLabel}" action found.`);
+    }
 });
 
-When("the user clicks {string} from the row actions menu", async ({ workOrdersPage }, menuItemLabel: string) => {
-    await workOrdersPage.table.clickMenuItem(menuItemLabel);
+When("the user clicks {string} from the row actions menu", async ({ page, workOrdersPage, $testInfo }, menuItemLabel: string) => {
+    const testInfo = $testInfo as TestInfo;
+    const requiresOwnedTarget = requiresE2EOwnedWorkOrder(testInfo);
+    for (let index = 0; index < await workOrdersPage.table.rows.count(); index++) {
+        const rowText = (await workOrdersPage.table.rows.nth(index).innerText().catch(() => "")).trim();
+        if (requiresOwnedTarget && !/\bE2E\b/i.test(rowText)) continue;
+
+        await page.keyboard.press("Escape");
+        await workOrdersPage.table.openRowMenu(index);
+        const item = page.getByRole("menuitem", { name: menuItemLabel, exact: true });
+        if (!(await item.isVisible().catch(() => false))) continue;
+
+        workOrdersPage.actionRowIndex = index;
+        await item.click();
+        return;
+    }
+
+    if (requiresOwnedTarget) {
+        testInfo.skip(true, `No E2E-owned work order has a "${menuItemLabel}" action in this pipeline; seed work orders are read-only.`);
+    } else {
+        testInfo.skip(true, `No work order has a "${menuItemLabel}" action in this pipeline.`);
+    }
 });
 
 When("the user cancels the cancel work order dialog", async ({ page, workOrdersPage }) => {
@@ -429,7 +483,7 @@ When("the user cancels the unassign dialog", async ({ workOrdersPage }) => {
 When("the user enters return remarks", async ({ page }) => {
     const ta = page.getByRole("textbox", { name: /remarks|notes/i }).or(page.locator("textarea").first());
     if (await ta.isVisible({ timeout: 3000 }).catch(() => false)) {
-        await ta.fill("E2E test return reason");
+        await ta.fill("Returning the work order after confirming the service date was incorrect.");
     }
 });
 

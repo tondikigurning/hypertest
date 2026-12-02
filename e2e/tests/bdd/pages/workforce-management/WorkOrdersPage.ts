@@ -26,6 +26,7 @@ export class WorkOrdersPage {
     lastSearchMatched = false;
     lastFilterResults: FilterResult[] = [];
     lastSortResults: SortResult[] = [];
+    actionRowIndex = 0;
 
     constructor(private readonly page: Page) {
         this.pipeline = new PipelineComponent(page);
@@ -138,6 +139,24 @@ export class WorkOrdersPage {
         }
 
         throw new Error("No display name found in the first table row.");
+    }
+
+    async findE2EOwnedRowIndex(options: { requiresSplitOption?: boolean } = {}): Promise<number> {
+        const rows = this.table.rows;
+        const responseRows = (this.lastFilterResponse?.rows ?? this.lastFilterResponse?.data ?? []) as Array<Record<string, unknown>>;
+        for (let index = 0; index < await rows.count(); index++) {
+            const rowText = (await rows.nth(index).innerText()).trim();
+            if (!/\bE2E\b/i.test(rowText)) continue;
+            if (options.requiresSplitOption) {
+                const responseRow = responseRows[index];
+                const productNames = [responseRow?.product_name, responseRow?.product_names]
+                    .filter((value): value is string => typeof value === "string" && value.length > 0)
+                    .join(", ");
+                if (!productNames.includes(",")) continue;
+            }
+            return index;
+        }
+        return -1;
     }
 
     async searchFilter(value: string): Promise<boolean> {

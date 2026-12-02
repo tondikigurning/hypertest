@@ -8,7 +8,7 @@
  *   3. Summary — review + confirm
  *   4. Completed — success screen
  */
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import { expect } from "@playwright/test";
 
 export class WorkOrdersCreatePage {
@@ -135,77 +135,6 @@ export class WorkOrdersCreatePage {
         await this.page.waitForTimeout(3000);
     }
 
-    /** Scroll wizard up, check for incomplete data (empty Phone field), and complete via kebab. */
-    private async scrollAndCompleteIfExclamation(): Promise<void> {
-        // Scroll to top
-        await this.page.locator('[data-test-id="wizard-step-content"]')
-            .evaluate((el) => { el.scrollTop = 0; });
-        await this.page.waitForTimeout(2000);
-
-        // Check for the exclamation icon — poll DOM with waitForFunction for reliability
-        let hasIcon = false;
-        try {
-            await this.page.waitForFunction(
-                () => document.querySelectorAll('i.i-alert-circle.text-negative').length > 0,
-                { timeout: 12000 }
-            );
-            hasIcon = true;
-        } catch { }
-        if (!hasIcon) return;
-
-        // Exclamation found — loop: open kebab, click each enabled action, fill + save
-        for (let round = 0; round < 6; round++) {
-            const stillHasIcon = await this.page.evaluate(() => {
-                return document.querySelectorAll('i.i-alert-circle.text-negative').length > 0;
-            });
-            if (!stillHasIcon) break;
-
-            const kebab = this.page.getByTestId("btn_KebabMenu");
-            await kebab.click({ force: true });
-            await this.page.waitForTimeout(1500);
-
-            // Scope to the kebab dropdown (rendered as last [role="menu"] in DOM, not sidebar)
-            const menuItems = this.page.locator('[role="menu"]').last().locator('[role="menuitem"]:not([aria-disabled="true"])');
-            const menuItem = menuItems.first();
-            if (!await menuItem.isVisible({ timeout: 3000 }).catch(() => false)) {
-                await this.page.keyboard.press("Escape");
-                break;
-            }
-            await menuItem.click();
-            await this.page.waitForTimeout(3000);
-
-            const dialog = this.page.locator('[role="dialog"]').last();
-            if (!await dialog.isVisible({ timeout: 8000 }).catch(() => false)) break;
-
-            // Generic dialog fill: handle country picker if present, then textbox + save
-            const countryBtn = dialog.getByRole("button", { name: /select country|country/i });
-            if (await countryBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-                await countryBtn.click();
-                await this.page.waitForTimeout(800);
-                const firstCountry = this.page.getByRole("button").filter({ hasText: /\+\d+/ }).first();
-                if (await firstCountry.isVisible({ timeout: 3000 }).catch(() => false)) {
-                    await firstCountry.click();
-                    await this.page.waitForTimeout(500);
-                }
-            }
-
-            const tb = dialog.getByRole("textbox").first();
-            if (await tb.isVisible({ timeout: 2000 }).catch(() => false)) {
-                await tb.fill("9123456789");
-            }
-
-            const sb = dialog.getByRole("button", { name: /save|submit|ok|confirm|update/i }).first();
-            if (await sb.isVisible({ timeout: 2000 }).catch(() => false)) {
-                await sb.click();
-            } else {
-                await dialog.getByRole("button").last().click().catch(() => { });
-            }
-
-            await dialog.waitFor({ state: "hidden", timeout: 15000 }).catch(() => { });
-            await this.page.waitForTimeout(1000);
-        }
-    }
-
     /**
      * Handle the "not found" confirmation dialog after searching a non-existent reference.
      * Returns a locator to the dialog for visibility assertions.
@@ -229,7 +158,7 @@ export class WorkOrdersCreatePage {
     }
 
     /** Fill the Account Number field that appears after proceeding without a reference, then wait for auto-search result. */
-    async fillAccountNumber(accountNumber: string): Promise<void> {
+    async fillAccountNumber(accountNumber: string, testInfo: TestInfo): Promise<void> {
         const input = this.page.getByRole("textbox", { name: /account number/i }).or(
             this.page.locator('[data-testid*="account"] input').first(),
         );
@@ -241,8 +170,10 @@ export class WorkOrdersCreatePage {
         await option.click({ force: true });
         await this.page.waitForTimeout(2000);
 
-        // After case details render, check and complete any incomplete customer data
-        await this.scrollAndCompleteIfExclamation();
+        const incompleteCustomerData = this.page.locator("i.i-alert-circle.text-negative").first();
+        if (await incompleteCustomerData.isVisible().catch(() => false)) {
+            testInfo.skip(true, "The selected E2E-owned customer has incomplete details; the scenario will not edit customer data.");
+        }
     }
 
     /** Select the Converge MSP — skip if already autofilled. */
@@ -313,7 +244,7 @@ export class WorkOrdersCreatePage {
     }
 
     /** Read first available account number from a Completed work order. */
-    async getAccountNumberFromCompletedWO(): Promise<string> {
+    async getAccountNumberFromCompletedWO(testInfo: TestInfo): Promise<string> {
         // Select "Completed" pipeline tab
         await this.pipelineTab("Completed");
         await this.page.waitForTimeout(3000);
@@ -331,11 +262,18 @@ export class WorkOrdersCreatePage {
         }
         if (colIdx === -1) throw new Error("Account Number column not found");
 
-        // Read cell at that column index from first data row
-        const cell = this.page.locator('tbody tr').first().locator('td, [role="cell"]').nth(colIdx);
-        this.lastAccountNumber = (await cell.textContent())?.trim() ?? null;
-        if (!this.lastAccountNumber) throw new Error("Account number cell is empty");
-        return this.lastAccountNumber;
+        const rows = this.page.locator('tbody tr');
+        for (let rowIndex = 0; rowIndex < await rows.count(); rowIndex++) {
+            const row = rows.nth(rowIndex);
+            if (!/\bE2E\b/i.test(await row.innerText())) continue;
+            const accountNumber = (await row.locator('td, [role="cell"]').nth(colIdx).textContent())?.trim();
+            if (accountNumber) {
+                this.lastAccountNumber = accountNumber;
+                return accountNumber;
+            }
+        }
+        testInfo.skip(true, "No completed E2E-owned work order is available to provide a safe customer account.");
+        throw new Error("No E2E-owned completed work order was selected.");
     }
 
     private async pipelineTab(label: string): Promise<void> {
