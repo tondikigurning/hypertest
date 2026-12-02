@@ -381,7 +381,7 @@ export function createAgentRouter({
               ...provider,
               ...(provider.id === "9router" &&
               (process.env.ALLOW_PUBLIC_ACCESS === "true" || process.env.CONTAINER_LISTEN === "1")
-                ? { label: "9Router", defaultBaseUrl: undefined }
+                ? { defaultBaseUrl: undefined }
                 : {}),
               configured: configured.has(provider.id),
               verifiedModels: checked.map((item) => item.modelId),

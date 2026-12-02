@@ -58,7 +58,7 @@ export const agentProviders = [
   },
   {
     id: "9router",
-    label: "9Router (local)",
+    label: "9Router",
     compatibleEndpoint: true,
     defaultBaseUrl: "http://127.0.0.1:20128/v1",
     models: [],
