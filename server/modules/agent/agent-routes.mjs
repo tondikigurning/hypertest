@@ -12,6 +12,7 @@ import {
   createAgentLanguageModel,
   discoverAgentModels,
   modelIsListed,
+  providerConnectionError,
   verifyToolCalling,
 } from "./agent-provider.mjs";
 import { agentSession, createSession } from "./agent-session.mjs";
@@ -407,7 +408,7 @@ export function createAgentRouter({
     try {
       const snapshot = req.agentSession.snapshot();
       const [credentials, usage] = await Promise.all([
-        listProviderCredentials(req.agentIdentity.userId, { includeApiKeys: true }),
+        listProviderCredentials(req.agentIdentity.userId),
         getUsageSummary(req.agentIdentity.userId, snapshot.taskId),
       ]);
       res.json({
@@ -443,7 +444,7 @@ export function createAgentRouter({
       const session = await req.agentSession.clearProvider(req.body?.provider);
       res.json({
         encryptionConfigured: isAgentEncryptionConfigured(),
-        credentials: await listProviderCredentials(req.agentIdentity.userId, { includeApiKeys: true }),
+        credentials: await listProviderCredentials(req.agentIdentity.userId),
         session,
       });
     } catch (error) {
@@ -497,15 +498,16 @@ export function createAgentRouter({
     }
   });
   router.post("/discover-models", async (req, res) => {
+    let credential;
     try {
       const provider = req.body?.provider;
-      const credential = await getProviderCredential(req.agentIdentity.userId, provider);
+      credential = await getProviderCredential(req.agentIdentity.userId, provider);
       if (!credential) return res.status(400).json({ error: "Save this provider before loading models." });
       const models = await discoverAgentModels({ provider, ...credential });
       res.json({ models });
-    } catch {
+    } catch (error) {
       res.status(400).json({
-        error: "Could not load models. Check the provider settings, credentials, and model-list support.",
+        error: providerConnectionError(error, { baseUrl: credential?.baseUrl }),
       });
     }
   });

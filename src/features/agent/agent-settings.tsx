@@ -39,7 +39,7 @@ interface UsageTotals {
 interface SettingsSnapshot {
   encryptionConfigured: boolean;
   authenticated: boolean;
-  credentials: Array<{ provider: string; configured: boolean; baseUrl?: string; apiKey?: string }>;
+  credentials: Array<{ provider: string; configured: boolean; baseUrl?: string }>;
   usage: { session: UsageTotals; user: UsageTotals };
   provider?: string;
   model?: string;
@@ -58,6 +58,14 @@ function isLoopbackEndpoint(value: string) {
     return ["http:", "https:"].includes(url.protocol) && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   } catch {
     return false;
+  }
+}
+
+function providerForEndpoint(value: string) {
+  try {
+    return new URL(value).hostname.toLowerCase() === "openrouter.ai" ? "openrouter" : "9router";
+  } catch {
+    return "9router";
   }
 }
 
@@ -93,7 +101,7 @@ export function AgentSettings({
 }) {
   const [settings, setSettings] = useState<SettingsSnapshot>();
   const [providerModels, setProviderModels] = useState<Array<ProviderInfo>>([]);
-  const [selectedProvider, setSelectedProvider] = useState("openrouter");
+  const [selectedProvider, setSelectedProvider] = useState("9router");
   const [modelId, setModelId] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [keyVisible, setKeyVisible] = useState(false);
@@ -114,26 +122,25 @@ export function AgentSettings({
     [providerModels, selectedProvider],
   );
   const savedCredential = settings?.credentials.find((item) => item.provider === selectedProvider);
+  const targetProvider = savedCredential?.baseUrl === baseUrl ? selectedProvider : providerForEndpoint(baseUrl);
   const isCompatible = providerInfo?.compatibleEndpoint === true;
   const localEndpoint = isCompatible && isLoopbackEndpoint(baseUrl);
   const unsavedCredential = savedCredential
-    ? apiKey !== (savedCredential.apiKey || "") || Boolean(isCompatible && baseUrl !== savedCredential.baseUrl)
+    ? Boolean(apiKey) || Boolean(isCompatible && baseUrl !== savedCredential.baseUrl)
     : Boolean(apiKey);
-  const setupStep = !settings?.encryptionConfigured
-    ? "First, set up encryption to protect your API key."
-    : !savedCredential
-      ? "Choose a provider and save its connection."
-      : unsavedCredential
-        ? "Save your changes to continue."
-        : !discoveredModels.length
-          ? loadingModels
-            ? "Loading available models..."
-            : "No models available. Check your provider connection."
-          : !modelId
-            ? "Choose a model to continue."
-            : settings.provider !== selectedProvider || settings.model !== modelId
-              ? "Checking your selected model for this chat."
-              : "";
+  const setupStep = !savedCredential
+    ? "Enter the endpoint and save its connection."
+    : unsavedCredential
+      ? "Save your changes to continue."
+      : !discoveredModels.length
+        ? loadingModels
+          ? "Loading available models..."
+          : "No models available. Check your provider connection."
+        : !modelId
+          ? "Choose a model to continue."
+          : settings?.provider !== selectedProvider || settings?.model !== modelId
+            ? "Checking your selected model for this chat."
+            : "";
 
   const refresh = async (provider = selectedProvider) => {
     setError("");
@@ -145,13 +152,8 @@ export function AgentSettings({
     setProviderModels((current) =>
       current.map((item) => nextModels.providers.find((updated) => updated.id === item.id) || item),
     );
-    const currentProvider = nextModels.providers[0];
-    setApiKey(nextSettings.credentials.find((item) => item.provider === provider)?.apiKey || "");
-    setBaseUrl(
-      nextSettings.credentials.find((item) => item.provider === provider)?.baseUrl ||
-        currentProvider?.defaultBaseUrl ||
-        "",
-    );
+    setApiKey("");
+    setBaseUrl(nextSettings.credentials.find((item) => item.provider === provider)?.baseUrl || "");
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retrying reloads both settings and models.
@@ -167,19 +169,15 @@ export function AgentSettings({
         setSettings(nextSettings);
         setProviderModels(nextModels.providers);
         const preferred = nextModels.provider || nextSettings.provider;
-        const provider = nextModels.providers.some((item) => item.id === preferred)
-          ? preferred || "openrouter"
-          : "openrouter";
-        const activeProvider = nextModels.providers.find((item) => item.id === provider);
+        const provider = nextModels.providers.some((item) => item.id === preferred && item.configured)
+          ? preferred || "9router"
+          : nextSettings.credentials.find((item) => nextModels.providers.some((p) => p.id === item.provider))
+              ?.provider || "9router";
         setSelectedProvider(provider);
         setModelId(nextModels.model || nextSettings.model || "");
         setDiscoveredModels([]);
-        setApiKey(nextSettings.credentials.find((item) => item.provider === provider)?.apiKey || "");
-        setBaseUrl(
-          nextSettings.credentials.find((item) => item.provider === provider)?.baseUrl ||
-            activeProvider?.defaultBaseUrl ||
-            "",
-        );
+        setApiKey("");
+        setBaseUrl(nextSettings.credentials.find((item) => item.provider === provider)?.baseUrl || "");
       })
       .catch((cause: unknown) => {
         if (current) setError(cause instanceof Error ? cause.message : "Could not load AI provider settings.");
@@ -230,12 +228,8 @@ export function AgentSettings({
     setKeyVisible(false);
     setSelectedProvider(value);
     setModelId(settings?.provider === value ? settings.model || "" : "");
-    setApiKey(settings?.credentials.find((item) => item.provider === value)?.apiKey || "");
-    setBaseUrl(
-      settings?.credentials.find((item) => item.provider === value)?.baseUrl ||
-        providerModels.find((item) => item.id === value)?.defaultBaseUrl ||
-        "",
-    );
+    setApiKey("");
+    setBaseUrl(settings?.credentials.find((item) => item.provider === value)?.baseUrl || "");
     setDiscoveredModels([]);
     setError("");
     setNotice("");
@@ -246,6 +240,19 @@ export function AgentSettings({
     setError("");
     setNotice("");
     try {
+      if (
+        targetProvider !== selectedProvider &&
+        settings?.credentials.some((item) => item.provider === targetProvider)
+      ) {
+        throw new Error("Switch to the existing saved connection before changing it.");
+      }
+      if (!settings?.encryptionConfigured) {
+        await readJson(`${endpoint}/encryption`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+      }
       const result = await readJson<{
         encryptionConfigured: boolean;
         credentials: SettingsSnapshot["credentials"];
@@ -253,13 +260,14 @@ export function AgentSettings({
       }>(`${endpoint}/credentials`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider: selectedProvider, apiKey, baseUrl }),
+        body: JSON.stringify({ provider: targetProvider, apiKey, baseUrl }),
       });
+      setSelectedProvider(targetProvider);
       setSettings((current) => current && { ...current, credentials: result.credentials });
       onSessionSaved(result.session);
       setDiscoveredModels([]);
       setModelId("");
-      await refresh(selectedProvider);
+      await refresh(targetProvider);
       setModelLoadAttempt((attempt) => attempt + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save this provider key.");
@@ -273,24 +281,6 @@ export function AgentSettings({
       setSettings(await readJson<SettingsSnapshot>(`${endpoint}/settings`, { cache: "no-store" }));
     } catch {
       // Keep the current settings visible if a usage refresh fails.
-    }
-  };
-
-  const setupEncryption = async () => {
-    setSaving(true);
-    setError("");
-    try {
-      await readJson(`${endpoint}/encryption`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      await refreshSettingsOnly();
-      setNotice("Local key encryption is ready.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not set up local key encryption.");
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -389,16 +379,7 @@ export function AgentSettings({
         badge={settings.authenticated ? "Authenticated account" : "Local preview identity"}
       />
 
-      {!settings?.encryptionConfigured && (
-        <div className="agent-settings-note" role="status">
-          <p>Protect your API key with local encryption before connecting.</p>
-          <AgentWorkspaceButton type="button" disabled={settingsBusy} onClick={() => void setupEncryption()}>
-            Set up encryption
-          </AgentWorkspaceButton>
-        </div>
-      )}
-
-      {(settings.encryptionConfigured || agentBusy) && setupStep && (
+      {setupStep && (
         <p className="agent-settings-step" role="status">
           <strong>{agentBusy ? "Please wait" : "Next step"}</strong>
           <span>{agentBusy ? "The agent is working. You can update settings when it finishes." : setupStep}</span>
@@ -422,19 +403,22 @@ export function AgentSettings({
           <span className="agent-step-number">1</span>
           <div>
             <h3 id="agent-connection-heading">Connect a provider</h3>
-            <p>Choose a provider and enter its connection details.</p>
+            <p>Enter the base URL and API key for an OpenAI-compatible provider.</p>
           </div>
         </div>
-        <FormField htmlFor="agent-provider" label="Provider">
-          <SelectInput
-            label="Provider"
-            id="agent-provider"
-            value={selectedProvider}
-            disabled={settingsBusy}
-            onChange={changeProvider}
-            options={providerModels.map((provider) => ({ value: provider.id, label: provider.label }))}
-          />
-        </FormField>
+        {settings.credentials.filter((item) => providerModels.some((provider) => provider.id === item.provider))
+          .length > 1 && (
+          <FormField htmlFor="agent-provider" label="Saved connection">
+            <SelectInput
+              label="Provider"
+              id="agent-provider"
+              value={selectedProvider}
+              disabled={settingsBusy}
+              onChange={changeProvider}
+              options={providerModels.map((provider) => ({ value: provider.id, label: provider.label }))}
+            />
+          </FormField>
+        )}
 
         {isCompatible && (
           <FormField htmlFor="agent-endpoint-url" label="Endpoint URL">
@@ -448,7 +432,6 @@ export function AgentSettings({
                 setError("");
                 setNotice("");
               }}
-              placeholder={providerInfo?.defaultBaseUrl || "https://your-9router.example.com/v1"}
               autoComplete="url"
             />
           </FormField>
@@ -468,7 +451,7 @@ export function AgentSettings({
               }}
               autoComplete="new-password"
               spellCheck={false}
-              placeholder="Paste provider API key"
+              placeholder={savedCredential ? "Enter a replacement key" : "Paste API key"}
             />
           </FormField>
           <AgentWorkspaceButton
@@ -486,7 +469,13 @@ export function AgentSettings({
             type="button"
             onClick={() => void saveCredential()}
             className="agent-primary-action"
-            disabled={settingsBusy || (!apiKey && !localEndpoint) || !settings.encryptionConfigured}
+            disabled={
+              settingsBusy ||
+              (!apiKey &&
+                !localEndpoint &&
+                !settings.credentials.some((item) => item.provider === targetProvider && item.baseUrl === baseUrl)) ||
+              !baseUrl.trim()
+            }
           >
             {saving ? "Saving…" : "Save provider"}
           </AgentWorkspaceButton>

@@ -19,24 +19,15 @@ export async function hasAnyProviderCredentials() {
   return rows.length > 0;
 }
 
-export async function listProviderCredentials(userId, { includeApiKeys = false } = {}) {
+export async function listProviderCredentials(userId) {
   const rows = await database()
     .select({
       provider: agentProviderCredentials.provider,
       baseUrl: agentProviderCredentials.baseUrl,
-      encryptedApiKey: agentProviderCredentials.encryptedApiKey,
     })
     .from(agentProviderCredentials)
     .where(eq(agentProviderCredentials.userId, userId));
-  return rows.map(({ provider, baseUrl, encryptedApiKey }) => {
-    const apiKey = includeApiKeys ? decryptAgentSecret(encryptedApiKey) : undefined;
-    return {
-      provider,
-      baseUrl,
-      configured: true,
-      ...(includeApiKeys ? { apiKey: apiKey === noLocalApiKey ? "" : apiKey } : {}),
-    };
-  });
+  return rows.map(({ provider, baseUrl }) => ({ provider, baseUrl, configured: true }));
 }
 
 export async function getProviderCredential(userId, provider) {
@@ -57,15 +48,16 @@ export async function saveProviderCredential(userId, { provider, apiKey, baseUrl
     ? await normalizeOpenAICompatibleBaseUrl(baseUrl)
     : null;
   const localEndpoint = normalizedBaseUrl && isLocalProviderEndpoint(new URL(normalizedBaseUrl));
+  const existing =
+    typeof apiKey === "string" && !apiKey.trim() ? await getProviderCredential(userId, provider) : undefined;
+  const retainedKey = existing && existing.baseUrl === (normalizedBaseUrl || undefined) ? existing.apiKey : undefined;
   if (
     typeof apiKey !== "string" ||
     apiKey.length > 4096 ||
     apiKey.includes("\u0000") ||
-    (!apiKey.trim() && !localEndpoint)
+    (!apiKey.trim() && !localEndpoint && !retainedKey)
   )
     throw new Error("Enter a provider API key of up to 4096 characters; it is optional for local endpoints.");
-  const existing = !apiKey.trim() && localEndpoint ? await getProviderCredential(userId, provider) : undefined;
-  const retainedKey = existing?.baseUrl === normalizedBaseUrl ? existing.apiKey : undefined;
   const encryptedApiKey = encryptAgentSecret(apiKey.trim() || retainedKey || noLocalApiKey);
   await database()
     .insert(agentProviderCredentials)

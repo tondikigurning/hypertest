@@ -58,7 +58,7 @@ export const agentProviders = [
   },
   {
     id: "9router",
-    label: "9Router",
+    label: "OpenAI-compatible",
     compatibleEndpoint: true,
     defaultBaseUrl: "http://127.0.0.1:20128/v1",
     models: [],
@@ -77,6 +77,52 @@ const providerIds = new Set(agentProviders.map((provider) => provider.id));
 const modelIdPattern = /^[A-Za-z0-9@_][A-Za-z0-9._:/@+-]{0,191}$/;
 const customModelAgents = new WeakMap();
 const compatibleProviderName = "automationOpenAICompatible";
+
+export function providerConnectionError(error, { baseUrl } = {}) {
+  if (error?.message === "The saved provider API key could not be decrypted. Check the configured encryption key.")
+    return "The saved API key could not be decrypted. Restore the original Hypertest encryption key or replace this provider key.";
+  if (error?.message === "Configure AGENT_ENCRYPTION_KEY before using provider API keys.")
+    return "The Hypertest encryption key is missing. Restore the original key before using saved provider credentials.";
+  if (error?.providerStatus >= 300 && error?.providerStatus < 400)
+    return "The provider redirected the model request. Enter its final HTTPS base URL directly.";
+  if (error?.providerStatus === 401 || error?.providerStatus === 403)
+    return "Provider rejected the API key or access. Check the key and provider permissions.";
+  if (error?.providerStatus === 404)
+    return "The model-list endpoint was not found. Check the base URL, including its /v1 path.";
+  if (error?.providerStatus === 429) return "The provider rate limit was reached. Try again later.";
+  if (error?.providerStatus) return `The provider returned HTTP ${error.providerStatus} while loading models.`;
+  const pending = [error];
+  const seen = new Set();
+  const codes = [];
+  while (pending.length && seen.size < 20) {
+    const current = pending.pop();
+    if (!current || typeof current !== "object" || seen.has(current)) continue;
+    seen.add(current);
+    codes.push(current.code);
+    if (current.cause) pending.push(current.cause);
+    if (Array.isArray(current.errors)) pending.push(...current.errors);
+  }
+  if (error?.name === "TimeoutError" || codes.includes("UND_ERR_CONNECT_TIMEOUT"))
+    return "Connection to the provider timed out. Check VPS outbound connectivity and the provider firewall.";
+  if (codes.some((code) => ["ENOTFOUND", "EAI_AGAIN"].includes(code)))
+    return "The provider hostname could not be resolved. Check DNS from the Hypertest server.";
+  if (codes.some((code) => ["ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "ETIMEDOUT"].includes(code))) {
+    try {
+      if (baseUrl && isLocalProviderEndpoint(new URL(baseUrl)))
+        return "Cannot connect to the local provider endpoint. In Docker, localhost refers to the Hypertest container.";
+    } catch {
+      // An invalid saved URL is handled by the generic error below.
+    }
+    return "The Hypertest server could not connect to the provider. Check its address and network access.";
+  }
+  if (codes.some((code) => typeof code === "string" && (code.startsWith("CERT_") || code.includes("CERTIFICATE"))))
+    return "The provider's TLS certificate could not be verified. Check its HTTPS configuration.";
+  if (error?.message === "The provider did not return a compatible model list.") return error.message;
+  if (error?.message === "The endpoint must resolve only to public IP addresses.")
+    return "The provider hostname resolved to a non-public address. Check DNS from the Hypertest server.";
+  if (error instanceof SyntaxError) return "The provider returned invalid JSON for its model list. Check the base URL.";
+  return "Could not load models. Check the endpoint, credentials, TLS, and model-list support.";
+}
 
 export function isLocalProviderEndpoint(url) {
   return ["localhost", "127.0.0.1", "::1"].includes(url.hostname.toLowerCase().replace(/^\[|\]$/g, ""));
@@ -204,6 +250,7 @@ function compatibleConnection({ apiKey, baseUrl }) {
   if (!apiKey && !local) throw new Error("Save an API key for this provider first.");
   const agent = new Agent({
     connect: {
+      autoSelectFamily: true,
       lookup(hostname, options, callback) {
         if (hostname.toLowerCase() !== endpoint.hostname.toLowerCase()) {
           callback(new Error("The provider attempted to contact an unconfigured endpoint."));
@@ -232,7 +279,7 @@ function compatibleConnection({ apiKey, baseUrl }) {
     const requestUrl = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     if (requestUrl.origin !== endpoint.origin || requestUrl.username || requestUrl.password)
       throw new Error("The provider attempted to contact an unconfigured endpoint.");
-    return fetch(input, { ...init, dispatcher: agent, redirect: "error" });
+    return fetch(input, { ...init, dispatcher: agent, redirect: "manual" });
   };
   return { agent, safeFetch };
 }
@@ -267,7 +314,9 @@ async function readCompatibleModels({ provider, apiKey, baseUrl }) {
     });
     if (!response.ok || !response.body) {
       await response.body?.cancel();
-      throw new Error("Could not retrieve models from this endpoint.");
+      const error = new Error("Could not retrieve models from this endpoint.");
+      error.providerStatus = response.status;
+      throw error;
     }
     const reader = response.body.getReader();
     const chunks = [];

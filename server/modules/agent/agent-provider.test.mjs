@@ -15,8 +15,33 @@ import {
   getAgentModelContextWindow,
   modelIsListed,
   normalizeOpenAICompatibleBaseUrl,
+  providerConnectionError,
   verifyToolCalling,
 } from "./agent-provider.mjs";
+
+test("provider errors give actionable diagnostics without exposing upstream messages", () => {
+  assert.match(providerConnectionError({ providerStatus: 401 }), /API key/);
+  assert.match(providerConnectionError({ providerStatus: 404 }), /\/v1/);
+  assert.match(providerConnectionError({ cause: { code: "ENOTFOUND" } }), /DNS/);
+  assert.match(providerConnectionError({ name: "TimeoutError" }), /timed out/);
+  assert.doesNotMatch(providerConnectionError(new Error("secret-fixture")), /secret-fixture/);
+  assert.match(
+    providerConnectionError(new Error("fetch failed", { cause: new AggregateError([{ code: "ENETUNREACH" }]) })),
+    /could not connect/,
+  );
+  assert.match(
+    providerConnectionError(new Error("failed", { cause: { code: "ECONNREFUSED" } }), {
+      baseUrl: "http://localhost:20128/v1",
+    }),
+    /localhost refers to the Hypertest container/,
+  );
+  assert.match(
+    providerConnectionError(
+      new Error("The saved provider API key could not be decrypted. Check the configured encryption key."),
+    ),
+    /Restore the original Hypertest encryption key/,
+  );
+});
 
 test("native SDKs send each selected effort in the provider-specific field", async (t) => {
   let captured;
@@ -178,6 +203,27 @@ test("local model discovery uses the configured endpoint and filters malformed I
   );
 });
 
+test("model discovery reports authentication errors without returning the provider response", async (t) => {
+  const server = createServer((_req, res) => {
+    res.writeHead(401, { "content-type": "text/plain" });
+    res.end("sensitive provider detail");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))));
+  try {
+    await discoverCompatibleModels({
+      provider: "9router",
+      apiKey: "fake-test-key",
+      baseUrl: `http://127.0.0.1:${server.address().port}/v1`,
+    });
+    assert.fail("Expected authentication failure");
+  } catch (error) {
+    assert.match(providerConnectionError(error), /API key/);
+    assert.doesNotMatch(providerConnectionError(error), /sensitive provider detail/);
+  }
+});
+
 test("a local OpenAI-compatible provider can pass the tool check without an API key", async (t) => {
   let calls = 0;
   const server = createServer((req, res) => {
@@ -253,5 +299,13 @@ test("provider redirects cannot forward an API key to another endpoint", async (
     baseUrl: `http://127.0.0.1:${source.address().port}/v1`,
   });
   await assert.rejects(verifyToolCalling(model));
+  await assert.rejects(
+    discoverCompatibleModels({
+      provider: "9router",
+      apiKey: "fake-test-key",
+      baseUrl: `http://127.0.0.1:${source.address().port}/v1`,
+    }),
+    (error) => /redirected/.test(providerConnectionError(error)),
+  );
   assert.equal(destinationCalls, 0);
 });
