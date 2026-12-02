@@ -20,6 +20,10 @@ export const PERMISSION_SETS_LIST_PATH = "/iam/permission-sets";
 export const PERMISSION_SETS_FILTER_API = "/iam/tenant/permission-sets/filter";
 export const PERMISSION_SETS_CREATE_API = /\/iam\/tenant\/permission-sets(?:\/wizard)?(?:\?|$)/;
 
+export const WORK_ORDERS_LIST_PATH = "/workforce-management/work-orders";
+export const WORK_ORDERS_FILTER_API = "/workforcemgmt/tenant/work-orders/filter";
+export const WORK_ORDERS_CREATE_API = "/workforcemgmt/tenant/work-orders";
+export const WORK_ORDERS_TABS_API = /\/workforcemgmt\/tenant\/work-orders\/list\/status\/count/;
 
 // ─── System Settings / Profanity ─────────────────────────────────────────
 export const PROFANITY_SETTINGS_PATH = "/system-settings/profanity";

@@ -17,6 +17,8 @@ import { LoginPage } from "../pages/auth/LoginPage";
 import { UserGroupsPage } from "../pages/user-management/UserGroupsPage";
 import { UsersCreatePage } from "../pages/user-management/UsersCreatePage";
 import { UsersPage } from "../pages/user-management/UsersPage";
+import { WorkOrdersCreatePage } from "../pages/workforce-management/WorkOrdersCreatePage";
+import { WorkOrdersPage } from "../pages/workforce-management/WorkOrdersPage";
 import { OrganizationsPage } from "../pages/organization-management/OrganizationsPage";
 import { EntitiesPage } from "../pages/organization-management/EntitiesPage";
 import { EntityDetailPage } from "../pages/organization-management/EntityDetailPage";
@@ -44,6 +46,8 @@ type BddFixtures = {
     casesActionPage: CasesActionPage;
     casesEmailPage: CasesEmailPage;
     casesRelationPage: CasesRelationPage;
+    workOrdersPage: WorkOrdersPage;
+    workOrdersCreatePage: WorkOrdersCreatePage;
     organizationsPage: OrganizationsPage;
     entitiesPage: EntitiesPage;
     entityDetailPage: EntityDetailPage;
@@ -160,6 +164,12 @@ export const test = base.extend<BddFixtures>({
     },
     permissionSetsPage: async ({ page }, use) => {
         await use(new PermissionSetsPage(page));
+    },
+    workOrdersPage: async ({ page }, use) => {
+        await use(new WorkOrdersPage(page));
+    },
+    workOrdersCreatePage: async ({ page }, use) => {
+        await use(new WorkOrdersCreatePage(page));
     },
     organizationsPage: async ({ page }, use) => {
         await use(new OrganizationsPage(page));
