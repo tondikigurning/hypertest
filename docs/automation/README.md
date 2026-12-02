@@ -10,6 +10,10 @@ when adding integration journeys or splitting a large menu. Each real menu has o
 groups/files; manage it from the menu view. Children share the parent PRD and scenario ID namespace; flow
 confirmation and scenario review identify the exact files and scenario IDs in the batch.
 
+Interviews ask one focused question at a time with relevant options and one explained recommendation.
+An unknown answer remains a gap, and a displayed recommendation is neither an answer nor an approval.
+Native reviews and data-safety decisions remain separate.
+
 ## Start and prerequisites
 
 Follow the root [README](../../README.md) for dependencies, PostgreSQL, migrations and local startup.

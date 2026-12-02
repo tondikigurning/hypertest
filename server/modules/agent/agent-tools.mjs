@@ -391,20 +391,22 @@ export function createAgentTools({
     }),
     ask_user: tool({
       description:
-        "Ask one focused question and wait for the user's answer before continuing. When asking for facts, access instructions, or restrictions, use an open question without options. Only offer choices that are complete answers or decisions by themselves, not options such as 'provide guidance' that require further information. Include exactly one recommended choice with its reason when offering choices; free text is always available. A choice to provide information alone does not supply that information.",
+        "Ask exactly one focused question about one decision or missing fact, then wait for the answer before asking another. Provide relevant distinct options with exactly one recommended option and a brief reason; free text is always available. For unknown facts, access or restrictions, offer a truthful unknown or unresolved option where appropriate. Never invent facts or treat an unknown restriction, a recommendation or a default as permission. An option requiring additional details does not supply them; ask one focused follow-up if needed. Keep native reviews and approvals separate.",
       inputSchema: z.object({
         question: z.string().min(1).max(1600),
         options: z
           .array(
             z.object({ label: z.string().min(1).max(160), description: z.string().max(400), recommended: z.boolean() }),
           )
-          .max(6)
-          .default([]),
+          .min(2)
+          .max(6),
         isSecret: z.boolean().default(false),
       }),
       execute: async ({ question, options, isSecret }) => {
-        if (options.length && options.filter((option) => option.recommended).length !== 1)
-          throw new Error("Choose exactly one recommended option, or ask an open question without options.");
+        if (options.length < 2 || options.filter((option) => option.recommended).length !== 1)
+          throw new Error("Provide at least two options and choose exactly one recommended option.");
+        if (!options.find((option) => option.recommended).description.trim())
+          throw new Error("Explain the reason for the recommended option in its description.");
         return requestUserInput(question, options, isSecret, signal);
       },
     }),

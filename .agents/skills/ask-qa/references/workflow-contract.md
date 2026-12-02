@@ -23,7 +23,11 @@ These are conditional prompts, not a mandatory interview. A sufficiently specifi
 
 Prepare the concrete material before asking. Once any question or review is presented, pause all work, including independent exploration, edits and tool calls, until an actual answer or explicit skip. Silence, elapsed time, a displayed default or a tool returning without an answer grants nothing. A skipped question remains unresolved.
 
-Use a blocking tool when available (Q-Rex: `ask_user`). A terminal without one asks in its final response and ends the turn. A non-blocking/asynchronous question also requires ending the turn until an answer arrives. Batch related short questions. Higher-priority host instructions still apply.
+Ask exactly one focused question about one decision or missing fact at a time, including during interviews. Do not combine business purpose, journeys, roles, sources, exclusions or restrictions into a single question. After the answer or explicit skip, reuse it and decide whether the next question is still needed.
+
+Provide relevant, distinct answer options for each question and mark exactly one as recommended, with a brief reason grounded in available evidence or a conservative way to proceed. Free text remains available. For unknown facts, access or restrictions, an option such as "Unknown; record the gap" can be recommended when appropriate; do not invent facts, imply that an unknown restriction means no restriction, or treat a recommendation or displayed default as an answer or approval. An option requiring additional details does not supply those details; ask one focused follow-up if they are needed. Keep native artifact reviews and approval gates separate from interview choices.
+
+Use a blocking tool when available (Q-Rex: `ask_user`). A terminal without one asks in its final response and ends the turn. A non-blocking/asynchronous question also requires ending the turn until an answer arrives. Higher-priority host instructions still apply.
 
 ### Target configuration
 

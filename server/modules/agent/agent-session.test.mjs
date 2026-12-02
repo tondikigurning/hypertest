@@ -167,7 +167,14 @@ for (const rejectEffort of [false, true])
                     type: "function",
                     function: {
                       name: "ask_user",
-                      arguments: JSON.stringify({ question: `Which option? ${secret}`, options: [], isSecret: false }),
+                      arguments: JSON.stringify({
+                        question: `Which option? ${secret}`,
+                        options: [
+                          { label: "First", description: "Recommended for this test.", recommended: true },
+                          { label: "Second", description: "Alternative.", recommended: false },
+                        ],
+                        isSecret: false,
+                      }),
                     },
                   },
                 ],
