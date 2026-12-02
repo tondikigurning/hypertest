@@ -189,6 +189,14 @@ test("local model discovery uses the configured endpoint and filters malformed I
   await once(server, "listening");
   t.after(() => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))));
   const baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
+  assert.deepEqual(
+    await discoverCompatibleModels({ provider: "9router", apiKey: "  fake-test-key  ", baseUrl: ` ${baseUrl}/ ` }),
+    ["router/model", "local:latest"],
+  );
+  await assert.rejects(
+    discoverCompatibleModels({ provider: "9router", apiKey: "bad\nkey", baseUrl }),
+    /invalid header characters/,
+  );
   assert.deepEqual(await discoverCompatibleModels({ provider: "9router", apiKey: "fake-test-key", baseUrl }), [
     "router/model",
     "local:latest",

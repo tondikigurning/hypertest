@@ -5,7 +5,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, stepCountIs, tool } from "ai";
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 import { z } from "zod";
 
 export const agentProviders = [
@@ -130,6 +130,7 @@ function describeProviderConnectionError(error, { baseUrl } = {}) {
   if (codes.some((code) => typeof code === "string" && (code.startsWith("CERT_") || code.includes("CERTIFICATE"))))
     return "The provider's TLS certificate could not be verified. Check its HTTPS configuration.";
   if (error?.message === "The provider did not return a compatible model list.") return error.message;
+  if (error?.message === "The provider API key contains invalid header characters.") return error.message;
   if (error?.message === "The endpoint must resolve only to public IP addresses.")
     return "The provider hostname resolved to a non-public address. Check DNS from the Hypertest server.";
   if (error instanceof SyntaxError) return "The provider returned invalid JSON for its model list. Check the base URL.";
@@ -245,8 +246,17 @@ export function modelIsListed(provider, modelId) {
 }
 
 function compatibleConnection({ apiKey, baseUrl }) {
-  if (typeof baseUrl !== "string" || !baseUrl) throw new Error("Save an endpoint URL for this provider first.");
-  const endpoint = new URL(baseUrl);
+  if (typeof baseUrl !== "string" || !baseUrl.trim()) throw new Error("Save an endpoint URL for this provider first.");
+  let endpoint;
+  try {
+    endpoint = new URL(baseUrl.trim());
+  } catch {
+    throw new Error("The configured endpoint URL is invalid.");
+  }
+  if (apiKey != null && typeof apiKey !== "string") throw new Error("The provider API key is invalid.");
+  apiKey = apiKey?.trim();
+  if (apiKey && !/^[\x21-\x7e]+$/.test(apiKey))
+    throw new Error("The provider API key contains invalid header characters.");
   const local = isLocalProviderEndpoint(endpoint);
   const hostname = endpoint.hostname.replace(/^\[|\]$/g, "");
   if (
@@ -290,9 +300,9 @@ function compatibleConnection({ apiKey, baseUrl }) {
     const requestUrl = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     if (requestUrl.origin !== endpoint.origin || requestUrl.username || requestUrl.password)
       throw new Error("The provider attempted to contact an unconfigured endpoint.");
-    return fetch(input, { ...init, dispatcher: agent, redirect: "manual" });
+    return undiciFetch(input, { ...init, dispatcher: agent, redirect: "manual" });
   };
-  return { agent, safeFetch };
+  return { agent, safeFetch, apiKey, baseUrl: endpoint.toString().replace(/\/+$/, "") };
 }
 
 export function createAgentLanguageModel({ provider, modelId, apiKey, baseUrl }) {
@@ -303,11 +313,12 @@ export function createAgentLanguageModel({ provider, modelId, apiKey, baseUrl })
   if (provider === "openai") return createOpenAI({ apiKey })(modelId);
   if (provider === "anthropic") return createAnthropic({ apiKey })(modelId);
   if (provider === "google") return createGoogleGenerativeAI({ apiKey })(modelId);
-  const { agent, safeFetch } = compatibleConnection({ apiKey, baseUrl });
+  const connection = compatibleConnection({ apiKey, baseUrl });
+  const { agent, safeFetch } = connection;
   const model = createOpenAICompatible({
     name: compatibleProviderName,
-    apiKey,
-    baseURL: baseUrl,
+    apiKey: connection.apiKey,
+    baseURL: connection.baseUrl,
     includeUsage: true,
     fetch: safeFetch,
   })(modelId);
@@ -317,10 +328,14 @@ export function createAgentLanguageModel({ provider, modelId, apiKey, baseUrl })
 
 async function readCompatibleModels({ provider, apiKey, baseUrl }) {
   if (!isCompatibleAgentProvider(provider)) throw new Error("Model discovery is not available for this provider.");
-  const { agent, safeFetch } = compatibleConnection({ apiKey, baseUrl });
+  const connection = compatibleConnection({ apiKey, baseUrl });
+  const { agent, safeFetch } = connection;
   try {
-    const response = await safeFetch(`${baseUrl.replace(/\/+$/, "")}/models`, {
-      headers: { "user-agent": modelDiscoveryUserAgent, ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+    const response = await safeFetch(`${connection.baseUrl}/models`, {
+      headers: {
+        "user-agent": modelDiscoveryUserAgent,
+        ...(connection.apiKey ? { authorization: `Bearer ${connection.apiKey}` } : {}),
+      },
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok || !response.body) {

@@ -522,6 +522,15 @@ export function createAgentRouter({
       const models = await discoverAgentModels({ provider, ...credential });
       res.json({ models });
     } catch (error) {
+      const { inspect } = await import("node:util");
+      const secret = credential?.apiKey?.trim();
+      const redact = (value) => {
+        const detail = inspect(value, { depth: null, maxStringLength: null, maxArrayLength: null });
+        return secret ? detail.split(secret).join("[redacted]") : detail;
+      };
+      process.stderr.write(
+        `Provider model discovery failed: ${redact(error?.message)} cause: ${redact(error?.cause)}\n`,
+      );
       res.status(400).json({
         error: providerConnectionError(error, { baseUrl: credential?.baseUrl }),
       });
