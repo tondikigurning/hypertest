@@ -23,6 +23,7 @@ import { OrganizationsPage } from "../pages/organization-management/Organization
 import { EntitiesPage } from "../pages/organization-management/EntitiesPage";
 import { EntityDetailPage } from "../pages/organization-management/EntityDetailPage";
 import { ProfanityPage } from "../pages/system-settings/ProfanityPage";
+import { MessageTemplatesPage } from "../pages/system-settings/MessageTemplatesPage";
 import { ReportTemplatesPage } from "../pages/reports/ReportTemplatesPage";
 import { KnowledgeManagementPage } from "../pages/knowledge-management/KnowledgeManagementPage";
 import type { ActivePage, PageContext } from "./page-context";
@@ -51,6 +52,7 @@ type BddFixtures = {
     entitiesPage: EntitiesPage;
     entityDetailPage: EntityDetailPage;
     profanityPage: ProfanityPage;
+    messageTemplatesPage: MessageTemplatesPage;
     reportTemplatesPage: ReportTemplatesPage;
     knowledgeManagementPage: KnowledgeManagementPage;
     pageContext: PageContext;
@@ -191,6 +193,14 @@ export const test = base.extend<BddFixtures>({
             await network.disable();
         }
         await profanityPage.cleanupAfterScenario();
+    },
+    messageTemplatesPage: async ({ page }, use) => {
+        const messageTemplatesPage = new MessageTemplatesPage(page);
+        try {
+            await use(messageTemplatesPage);
+        } finally {
+            await messageTemplatesPage.cleanupOwnedTemplates();
+        }
     },
     knowledgeManagementPage: async ({ page }, use) => {
         const knowledgeManagementPage = new KnowledgeManagementPage(page);
