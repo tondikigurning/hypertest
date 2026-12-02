@@ -149,7 +149,7 @@ for (const rejectEffort of [false, true])
       });
       req.on("end", () => {
         requestBodies.push(body);
-        if (rejectEffort && !rejectedRequests && JSON.parse(body).reasoning_effort) {
+        if (rejectEffort && !rejectedRequests && JSON.parse(body).reasoning?.effort) {
           rejectedRequests++;
           res.writeHead(400, { "content-type": "application/json" });
           res.end(JSON.stringify({ error: { message: "Unsupported parameter: reasoning_effort" } }));
@@ -207,17 +207,18 @@ for (const rejectEffort of [false, true])
         createAgentLanguageModel,
         recordAgentUsage: async () => {},
         getAgentModelContextWindow: async () => undefined,
+        getAgentEffortOptions: async () => ["high"],
       },
     });
-    await session.setModel("9router", "test/model");
-    const effortTarget = { provider: "9router", model: "test/model" };
+    await session.setModel("openrouter", "test/model");
+    const effortTarget = { provider: "openrouter", model: "test/model" };
     await assert.rejects(
       session.send("Hello", undefined, undefined, [], undefined, undefined, undefined, "high"),
       /different provider or model/,
     );
     await assert.rejects(
       session.send("Hello", undefined, undefined, [], undefined, undefined, undefined, "invented-effort", effortTarget),
-      /Choose low, medium, high, or xhigh/,
+      /not available/,
     );
     assert.equal(session.snapshot().busy, false);
     assert.equal(session.snapshot().messages.length, 0);
@@ -237,7 +238,7 @@ for (const rejectEffort of [false, true])
       assert.match(session.snapshot().error, /provider rejected the selected high reasoning effort/i);
       assert.equal(rejectedRequests, 1);
       assert.equal(requestBodies.length, 1);
-      assert.equal(JSON.parse(requestBodies[0]).reasoning_effort, "high");
+      assert.equal(JSON.parse(requestBodies[0]).reasoning?.effort, "high");
       assert.equal(calls, 0);
       assert.doesNotMatch(JSON.stringify(session.snapshot()), /fake-private-provider-value/);
       return;
@@ -250,12 +251,12 @@ for (const rejectEffort of [false, true])
     await waitUntil(() => !session.snapshot().busy);
     assert.equal(session.snapshot().error, "");
     assert.equal(calls, 2);
-    assert.ok(requestBodies.every((body) => JSON.parse(body).reasoning_effort === "high"));
+    assert.ok(requestBodies.every((body) => JSON.parse(body).reasoning?.effort === "high"));
     assert.equal(rejectedRequests, 0);
-    await session.send("Continue with the default medium effort.");
+    await session.send("Continue with the provider default.");
     await waitUntil(() => !session.snapshot().busy);
     assert.equal(calls, 3);
-    assert.equal(JSON.parse(requestBodies[2]).reasoning_effort, "medium");
+    assert.equal(JSON.parse(requestBodies[2]).reasoning?.effort, undefined);
     assert.match(JSON.stringify(session.snapshot().messages), /Done\. \[redacted\]/);
     assert.doesNotMatch(JSON.stringify(session.snapshot()), /fake-private-provider-value/);
     assert.doesNotMatch(requestBodies.join("\n"), /fake-private-provider-value/);

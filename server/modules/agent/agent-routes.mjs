@@ -11,6 +11,7 @@ import {
   agentProviders,
   createAgentLanguageModel,
   discoverAgentModels,
+  getAgentEffortOptions,
   modelIsListed,
   providerConnectionError,
   verifyToolCalling,
@@ -405,10 +406,11 @@ export function createAgentRouter({
     }
   });
   router.get("/settings", async (req, res) => {
+    res.set("Cache-Control", "no-store");
     try {
       const snapshot = req.agentSession.snapshot();
       const [credentials, usage] = await Promise.all([
-        listProviderCredentials(req.agentIdentity.userId),
+        listProviderCredentials(req.agentIdentity.userId, { includeApiKeys: true }),
         getUsageSummary(req.agentIdentity.userId, snapshot.taskId),
       ]);
       res.json({
@@ -439,12 +441,13 @@ export function createAgentRouter({
     }
   });
   router.put("/credentials", async (req, res) => {
+    res.set("Cache-Control", "no-store");
     try {
       await saveProviderCredential(req.agentIdentity.userId, req.body || {});
       const session = await req.agentSession.clearProvider(req.body?.provider);
       res.json({
         encryptionConfigured: isAgentEncryptionConfigured(),
-        credentials: await listProviderCredentials(req.agentIdentity.userId),
+        credentials: await listProviderCredentials(req.agentIdentity.userId, { includeApiKeys: true }),
         session,
       });
     } catch (error) {
@@ -495,6 +498,19 @@ export function createAgentRouter({
           ? error.message
           : "The model check failed. Confirm the provider key, endpoint, model access, and tool-calling support.",
       });
+    }
+  });
+  router.post("/effort-options", async (req, res) => {
+    let credential;
+    try {
+      const { provider, model } = req.body || {};
+      if (!modelIsListed(provider, model)) throw new Error("Choose a supported model.");
+      credential = await getProviderCredential(req.agentIdentity.userId, provider);
+      if (!credential) throw new Error("Save this provider before loading effort options.");
+      const efforts = await getAgentEffortOptions({ provider, modelId: model, ...credential });
+      res.json({ efforts });
+    } catch (error) {
+      res.status(400).json({ error: providerConnectionError(error, { baseUrl: credential?.baseUrl }) });
     }
   });
   router.post("/discover-models", async (req, res) => {

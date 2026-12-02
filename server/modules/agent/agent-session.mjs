@@ -15,6 +15,7 @@ import {
   agentReasoningSettings,
   closeAgentLanguageModel,
   createAgentLanguageModel,
+  getAgentEffortOptions,
   getAgentModelContextWindow,
 } from "./agent-provider.mjs";
 import { checkIsolatedDraft, startIsolatedDraftRun as createDraftRun } from "./agent-sandbox.mjs";
@@ -427,6 +428,7 @@ export function createSession({
   const modelVerified = runtime.isModelVerified || isModelVerified;
   const createModel = runtime.createAgentLanguageModel || createAgentLanguageModel;
   const getContextWindow = runtime.getAgentModelContextWindow || getAgentModelContextWindow;
+  const getEffortOptions = runtime.getAgentEffortOptions || getAgentEffortOptions;
   const closeModel = runtime.closeAgentLanguageModel || closeAgentLanguageModel;
   const recordUsage = runtime.recordAgentUsage || recordAgentUsage;
   const startIsolatedDraftRun = runtime.startIsolatedDraftRun || createDraftRun;
@@ -1412,8 +1414,12 @@ export function createSession({
     if (!credential) throw new Error("The selected provider key was removed. Configure it again in Provider settings.");
     if (!(await modelVerified(userId, provider, model)))
       throw new Error("Test this model's tool-calling support again before continuing.");
-    const selectedEffort = effort ?? "medium";
-    const reasoningSettings = agentReasoningSettings(turnProvider, selectedEffort);
+    const selectedEffort = effort ?? "provider-default";
+    const availableEfforts =
+      selectedEffort === "provider-default"
+        ? []
+        : await getEffortOptions({ provider: turnProvider, modelId: turnModel, ...credential });
+    const reasoningSettings = agentReasoningSettings(turnProvider, selectedEffort, availableEfforts);
     if (
       resetVersion !== turnVersion ||
       provider !== turnProvider ||

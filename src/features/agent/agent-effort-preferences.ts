@@ -1,6 +1,6 @@
 type PreferenceStorage = Pick<Storage, "getItem" | "setItem">;
 const storageKey = "automation-agent-effort-presets-v1";
-export const effortLevels = ["low", "medium", "high", "xhigh"] as const;
+export const effortLevels = ["provider-default", "none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type EffortLevel = (typeof effortLevels)[number];
 
 export function isEffortLevel(value: unknown): value is EffortLevel {

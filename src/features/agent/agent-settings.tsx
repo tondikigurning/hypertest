@@ -39,7 +39,7 @@ interface UsageTotals {
 interface SettingsSnapshot {
   encryptionConfigured: boolean;
   authenticated: boolean;
-  credentials: Array<{ provider: string; configured: boolean; baseUrl?: string }>;
+  credentials: Array<{ provider: string; configured: boolean; baseUrl?: string; apiKey?: string }>;
   usage: { session: UsageTotals; user: UsageTotals };
   provider?: string;
   model?: string;
@@ -126,7 +126,7 @@ export function AgentSettings({
   const isCompatible = providerInfo?.compatibleEndpoint === true;
   const localEndpoint = isCompatible && isLoopbackEndpoint(baseUrl);
   const unsavedCredential = savedCredential
-    ? Boolean(apiKey) || Boolean(isCompatible && baseUrl !== savedCredential.baseUrl)
+    ? apiKey !== (savedCredential.apiKey || "") || Boolean(isCompatible && baseUrl !== savedCredential.baseUrl)
     : Boolean(apiKey);
   const setupStep = !savedCredential
     ? "Enter the endpoint and save its connection."
@@ -152,7 +152,7 @@ export function AgentSettings({
     setProviderModels((current) =>
       current.map((item) => nextModels.providers.find((updated) => updated.id === item.id) || item),
     );
-    setApiKey("");
+    setApiKey(nextSettings.credentials.find((item) => item.provider === provider)?.apiKey || "");
     setBaseUrl(nextSettings.credentials.find((item) => item.provider === provider)?.baseUrl || "");
   };
 
@@ -176,7 +176,7 @@ export function AgentSettings({
         setSelectedProvider(provider);
         setModelId(nextModels.model || nextSettings.model || "");
         setDiscoveredModels([]);
-        setApiKey("");
+        setApiKey(nextSettings.credentials.find((item) => item.provider === provider)?.apiKey || "");
         setBaseUrl(nextSettings.credentials.find((item) => item.provider === provider)?.baseUrl || "");
       })
       .catch((cause: unknown) => {
@@ -228,7 +228,7 @@ export function AgentSettings({
     setKeyVisible(false);
     setSelectedProvider(value);
     setModelId(settings?.provider === value ? settings.model || "" : "");
-    setApiKey("");
+    setApiKey(settings?.credentials.find((item) => item.provider === value)?.apiKey || "");
     setBaseUrl(settings?.credentials.find((item) => item.provider === value)?.baseUrl || "");
     setDiscoveredModels([]);
     setError("");

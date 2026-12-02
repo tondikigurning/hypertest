@@ -1,5 +1,4 @@
-﻿import { SelectInput } from "../../../components";
-import { effortLevels } from "../agent-effort-preferences";
+import { SelectInput } from "../../../components";
 import type { useAgentEffort } from "../use-agent-effort";
 
 export function AgentEffortSelect({
@@ -12,17 +11,24 @@ export function AgentEffortSelect({
   return (
     <div
       className="agent-effort"
-      title={control.googleAdapter ? "The Google adapter supports low, medium, and high." : "Reasoning effort"}
+      title={
+        control.loading
+          ? "Loading effort options."
+          : control.failed
+            ? "Could not load effort options; provider default will be used."
+            : control.options.length === 1
+              ? "Effort levels are not known for this model."
+              : "Reasoning effort"
+      }
     >
       <SelectInput
         label="Reasoning effort"
         value={control.effort}
-        disabled={disabled}
+        disabled={disabled || control.loading || control.options.length === 1}
         onChange={control.select}
-        options={effortLevels.map((value) => ({
+        options={control.options.map((value) => ({
           value,
-          label: value,
-          disabled: control.googleAdapter && value === "xhigh",
+          label: value === "provider-default" ? "Provider default" : value,
         }))}
       />
     </div>

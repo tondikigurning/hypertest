@@ -12,26 +12,17 @@ export const agentProviders = [
   {
     id: "openai",
     label: "OpenAI",
-    models: [
-      { id: "gpt-5.4", label: "GPT-5.4" },
-      { id: "gpt-5.4-mini", label: "GPT-5.4 mini" },
-    ],
+    models: [],
   },
   {
     id: "anthropic",
     label: "Anthropic",
-    models: [
-      { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
-      { id: "claude-opus-5", label: "Claude Opus 5" },
-    ],
+    models: [],
   },
   {
     id: "google",
     label: "Google",
-    models: [
-      { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
-      { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro Preview" },
-    ],
+    models: [],
   },
   {
     id: "openrouter",
@@ -208,25 +199,22 @@ export function isCompatibleAgentProvider(value) {
   return agentProviders.some((provider) => provider.id === value && provider.compatibleEndpoint === true);
 }
 
-export function agentReasoningSettings(provider, effort) {
+export function agentReasoningSettings(provider, effort, availableEfforts = []) {
   if (!isAgentProvider(provider)) throw new Error("Choose a supported provider.");
-  if (!["low", "medium", "high", "xhigh"].includes(effort))
-    throw new Error("Choose low, medium, high, or xhigh reasoning effort.");
+  if (effort !== "provider-default" && !availableEfforts.includes(effort))
+    throw new Error("The selected effort is not available for this provider and model.");
+  if (effort === "provider-default") return {};
   if (provider === "openai") return { providerOptions: { openai: { reasoningEffort: effort } } };
   if (provider === "anthropic") return { providerOptions: { anthropic: { effort } } };
-  if (provider === "google") {
-    if (effort === "xhigh")
-      throw new Error("The Google adapter does not support xhigh effort. Choose low, medium, or high.");
-    return { providerOptions: { google: { thinkingConfig: { thinkingLevel: effort } } } };
-  }
-  if (provider === "openrouter") return { providerOptions: { [compatibleProviderName]: { reasoning: { effort } } } };
-  if (provider === "deepseek")
+  if (provider === "google") return { providerOptions: { google: { thinkingConfig: { thinkingLevel: effort } } } };
+  if (provider === "openrouter")
     return {
-      providerOptions: { [compatibleProviderName]: { thinking: { type: "enabled" }, reasoningEffort: effort } },
+      providerOptions: { [compatibleProviderName]: { reasoning: { effort }, provider: { require_parameters: true } } },
     };
-  return { providerOptions: { openaiCompatible: { reasoningEffort: effort } } };
+  if (isCompatibleAgentProvider(provider))
+    return { providerOptions: { openaiCompatible: { reasoningEffort: effort } } };
+  throw new Error("The selected effort is not available for this provider and model.");
 }
-
 export function modelIsListed(provider, modelId) {
   if (typeof modelId !== "string" || modelId.length > 192 || !modelIdPattern.test(modelId.replace(/\[1m\]$/, "")))
     return false;
@@ -346,6 +334,11 @@ export async function discoverCompatibleModels(connection) {
       models.map((item) => item?.id).filter((id) => typeof id === "string" && modelIsListed(connection.provider, id)),
     ),
   ].slice(0, 1000);
+}
+
+export async function getAgentEffortOptions({ provider, modelId }) {
+  if (!modelIsListed(provider, modelId)) return [];
+  return ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 }
 
 // Provider model listings are optional and heterogeneous; absence is not a guessed limit.

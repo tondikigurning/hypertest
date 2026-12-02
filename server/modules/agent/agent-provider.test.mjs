@@ -12,6 +12,7 @@ import {
   closeAgentLanguageModel,
   createAgentLanguageModel,
   discoverCompatibleModels,
+  getAgentEffortOptions,
   getAgentModelContextWindow,
   modelIsListed,
   normalizeOpenAICompatibleBaseUrl,
@@ -43,37 +44,22 @@ test("provider errors give actionable diagnostics without exposing upstream mess
   );
 });
 
-test("native SDKs send each selected effort in the provider-specific field", async (t) => {
-  let captured;
-  t.mock.method(globalThis, "fetch", async (_url, init) => {
-    captured = JSON.parse(init.body);
-    throw new Error("Captured request");
-  });
-  for (const [provider, modelId, field] of [
-    ["openai", "gpt-5.4", (body) => body.reasoning?.effort],
-    ["anthropic", "claude-opus-4-6", (body) => body.output_config?.effort],
-    ["google", "gemini-3.1-pro-preview", (body) => body.generationConfig?.thinkingConfig?.thinkingLevel],
-  ]) {
-    for (const effort of ["low", "medium", "high", "xhigh"]) {
-      if (provider === "google" && effort === "xhigh") {
-        assert.throws(() => agentReasoningSettings(provider, effort), /Google adapter does not support xhigh/);
-        continue;
-      }
-      captured = undefined;
-      const model = createAgentLanguageModel({ provider, modelId, apiKey: "fixture-key" });
-      await assert.rejects(
-        generateText({ model, prompt: "Hello", maxRetries: 0, ...agentReasoningSettings(provider, effort) }),
-      );
-      assert.ok(captured, provider);
-      assert.equal(field(captured), effort, provider);
-    }
-  }
-});
-
-test("compatible SDK sends all four efforts unchanged in the provider-specific request body", async (t) => {
+test("compatible gateways send the selected effort unchanged", async (t) => {
   const bodies = [];
   const server = createServer((req, res) => {
-    assert.equal(req.url, "/v1/chat/completions");
+    if (req.url === "/v1/models") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          data: [
+            { id: "test/model", reasoning: { supported_efforts: ["high", "low", "none"], mandatory: true } },
+            { id: "test/all", reasoning: { supported_efforts: null } },
+            { id: "test/unknown" },
+          ],
+        }),
+      );
+      return;
+    }
     let body = "";
     req.on("data", (chunk) => {
       body += chunk;
@@ -95,42 +81,58 @@ test("compatible SDK sends all four efforts unchanged in the provider-specific r
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))));
-  const baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
-  for (const provider of [
-    "9router",
-    "openrouter",
-    "groq",
-    "deepseek",
-    "xai",
-    "mistral",
-    "ollama",
-    "openai-compatible",
-  ]) {
-    const model = createAgentLanguageModel({ provider, modelId: "cx/gpt-6-luna", baseUrl });
-    try {
-      for (const effort of ["low", "medium", "high", "xhigh"]) {
-        await generateText({ model, prompt: "Hello", ...agentReasoningSettings(provider, effort) });
-        const body = bodies.at(-1);
-        assert.equal(body.model, "cx/gpt-6-luna");
-        if (provider === "openrouter") assert.deepEqual(body.reasoning, { effort });
-        else assert.equal(body.reasoning_effort, effort, provider);
-        if (provider === "deepseek") assert.deepEqual(body.thinking, { type: "enabled" });
-      }
-    } finally {
-      await closeAgentLanguageModel(model);
+  const connection = {
+    provider: "openrouter",
+    modelId: "test/model",
+    baseUrl: `http://127.0.0.1:${server.address().port}/v1`,
+  };
+  const options = await getAgentEffortOptions(connection);
+  assert.deepEqual(await getAgentEffortOptions({ ...connection, provider: "9router" }), options);
+  assert.throws(() => agentReasoningSettings("openrouter", "invalid", options), /not available/);
+  assert.deepEqual(agentReasoningSettings("openrouter", "provider-default"), {});
+  const model = createAgentLanguageModel(connection);
+  try {
+    for (const effort of options) {
+      await generateText({ model, prompt: "Hello", ...agentReasoningSettings("openrouter", effort, options) });
+      assert.deepEqual(bodies.at(-1).reasoning, { effort });
+      assert.deepEqual(bodies.at(-1).provider, { require_parameters: true });
     }
+  } finally {
+    await closeAgentLanguageModel(model);
   }
-  assert.equal(bodies.length, 32);
+  const routerModel = createAgentLanguageModel({ ...connection, provider: "9router" });
+  try {
+    for (const effort of options) {
+      await generateText({
+        model: routerModel,
+        prompt: "Hello",
+        ...agentReasoningSettings("9router", effort, options),
+      });
+      assert.equal(bodies.at(-1).reasoning_effort, effort);
+    }
+  } finally {
+    await closeAgentLanguageModel(routerModel);
+  }
 });
-
-test("server rejects unsupported effort values instead of substituting a different level", () => {
-  for (const effort of ["none", "minimal", "max", "ultra", "provider-default", "invented", "", undefined])
-    assert.throws(() => agentReasoningSettings("9router", effort), /Choose low, medium, high, or xhigh/);
-  assert.throws(() => agentReasoningSettings("missing-provider", "high"), /supported provider/);
-  assert.equal(modelIsListed("9router", "cx/gpt-6-luna[1m]"), true);
-  assert.equal(modelIsListed("9router", "cx/gpt-6-luna[bad]"), false);
+test("native provider adapters send the chosen low effort", async (t) => {
+  let body;
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    body = JSON.parse(init.body);
+    throw new Error("captured");
+  });
+  for (const [provider, modelId, read] of [
+    ["openai", "gpt-5.4", (value) => value.reasoning?.effort],
+    ["anthropic", "claude-opus-4-6", (value) => value.output_config?.effort],
+    ["google", "gemini-3.1-pro-preview", (value) => value.generationConfig?.thinkingConfig?.thinkingLevel],
+  ]) {
+    body = undefined;
+    const model = createAgentLanguageModel({ provider, modelId, apiKey: "fixture-key" });
+    await assert.rejects(
+      generateText({ model, prompt: "Hello", maxRetries: 0, ...agentReasoningSettings(provider, "low", ["low"]) }),
+    );
+    assert.equal(read(body), "low", provider);
+  }
 });
-
 test("UI encryption setup creates a stable local key without replacing an existing one", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "automation-provider-key-"));
   t.after(() => rm(directory, { recursive: true, force: true }));

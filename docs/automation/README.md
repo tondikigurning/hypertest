@@ -5,7 +5,7 @@ review, question and browser tools. It does not give the model a shell. The work
 instructions are the repository skills in `.agents/skills`; the runtime adapter is
 `server/modules/agent/agent-skills.mjs`.
 
-The explorer follows module → menu → optional test groups/files. Read [test organization](test-organization.md)
+The explorer follows module Ã¢â€ â€™ menu Ã¢â€ â€™ optional test groups/files. Read [test organization](test-organization.md)
 when adding integration journeys or splitting a large menu. Each real menu has one PRD covering its child
 groups/files; manage it from the menu view. Children share the parent PRD and scenario ID namespace; flow
 confirmation and scenario review identify the exact files and scenario IDs in the batch.
@@ -25,18 +25,10 @@ The Q-Rex header opens a searchable model picker for connected providers, follow
 [Hermes model-picker workflow](https://hermes-agent.nousresearch.com/docs/user-guide/desktop#choosing-a-model).
 Choose a provider inside the picker to load its models. Selecting a model checks tool support before
 switching; failed checks leave the current selection unchanged. Add or edit connections in Provider settings.
-The effort selector offers low, medium, high and xhigh, defaults to medium, and remembers a choice
-for each provider/model pair in this browser. Older saved values outside this list reset to medium.
-The installed Google SDK does not support xhigh, so that option is disabled for Google.
-
-The server sends the selected value without converting it: OpenAI uses its SDK's reasoning effort,
-Anthropic uses output_config.effort, Google uses thinkingConfig.thinkingLevel, OpenRouter uses
-reasoning.effort, and 9Router and other compatible endpoints use reasoning_effort. DeepSeek also
-receives its thinking toggle. Providers and models may reject unsupported levels; Q-Rex reports
-the failure instead of silently retrying without the selection. The tool-support check is independent
-of effort. Tests cover outgoing SDK request shapes and provider errors, but a successful request does
-not prove that a gateway or upstream model actually honors the selected value.
-
+The effort selector remembers a choice for each provider/model pair in this browser. It offers the
+same set of effort levels for every provider and model. The server sends the selected value through
+the corresponding SDK field. The SDK or provider can reject an unsupported level, and a successful request does not prove that an upstream
+model honors it. The tool-support check is independent of effort.
 For tenant exploration, select the environment and enter `E2E_USERNAME` and `E2E_PASSWORD` in browser
 Variables. All Variables share the same tab-scoped persistence and remain available after runs and
 agent requests; the `hidden` setting only controls password masking in the input. Chat sends the credentials
@@ -50,7 +42,7 @@ Exploration requires the installed `playwright-cli` and Playwright Chromium. Sep
 
 The same four skills and shared review/reuse contract also apply to an AI agent working directly in a local repository checkout. The terminal agent reads `.agents/skills` and the linked references from that checkout; it does not need Q-Rex or its `use_skill` tool. Local skill edits and uncommitted handoff files are available immediately in that checkout. An API restart or updating Q-Rex's committed-base worktree is needed only for Q-Rex to load its own runtime or skill changes.
 
-`Continue` or `lanjut` resumes the current menu's first unfinished action, or selects the next phase when the current one is complete: PRD → scenarios → code. The user need not name the next skill. Pending questions and PRD/flow/scenario reviews still need their actual decisions; continuation alone does not approve them. A completed single-phase request stops there unless the user asks to continue. For an authorized pipeline, a terminal can record acceptance and continue in that same turn; Q-Rex manual PRD acceptance still ends its turn. Remaining planned scenario-only batches precede code to preserve the cumulative review boundary.
+`Continue` or `lanjut` resumes the current menu's first unfinished action, or selects the next phase when the current one is complete: PRD Ã¢â€ â€™ scenarios Ã¢â€ â€™ code. The user need not name the next skill. Pending questions and PRD/flow/scenario reviews still need their actual decisions; continuation alone does not approve them. A completed single-phase request stops there unless the user asks to continue. For an authorized pipeline, a terminal can record acceptance and continue in that same turn; Q-Rex manual PRD acceptance still ends its turn. Remaining planned scenario-only batches precede code to preserve the cumulative review boundary.
 
 The existing exploration record's **Scope and sources** includes a compact continuation point and known implementation/source pointers. In the same chat, skills reuse available instructions, source contents, answers and evidence; they read only missing or changed material, with exact source comparisons at review/write/execution boundaries. After compaction or a new chat, recover that index and the relevant records first. Conditional import, browser, mock and diagnosis references load when needed. These changes reduce repeated context work; instruction size and tool-call counts alone do not measure actual token or time savings.
 

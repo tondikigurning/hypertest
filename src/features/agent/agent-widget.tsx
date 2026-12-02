@@ -808,6 +808,7 @@ export function AgentWidget({
       !message.trim() ||
       sending ||
       selectingModel ||
+      effortControl.loading ||
       readingFile ||
       reviewing ||
       !session ||
@@ -1255,29 +1256,31 @@ export function AgentWidget({
     ? "Sending your message…"
     : selectingModel
       ? "Checking model tool support…"
-      : draftRunStarting || draftRun
-        ? "Wait for the draft scenario run and evidence capture to finish."
-        : draftsLoading && !selectedDraft
-          ? "Loading local drafts…"
-          : draftError && !selectedDraft
-            ? "Retry preparing the workspace before chatting."
-            : !selectedDraft
-              ? "Preparing your workspace?"
-              : selectedDraft.status === "archived"
-                ? "Workspace is unavailable."
-                : readingFile
-                  ? "Reading the attached file…"
-                  : reviewing
-                    ? "Loading workspace changes…"
-                    : !session || connectionError
-                      ? "Connecting to Q-Rex…"
-                      : session.busy
-                        ? "The agent is working. Stop it before sending another message."
-                        : !session.provider || !session.model
-                          ? "Configure and select a tested provider model in Provider settings."
-                          : !message.trim()
-                            ? "Enter a message."
-                            : undefined;
+      : effortControl.loading
+        ? "Loading model effort options…"
+        : draftRunStarting || draftRun
+          ? "Wait for the draft scenario run and evidence capture to finish."
+          : draftsLoading && !selectedDraft
+            ? "Loading local drafts…"
+            : draftError && !selectedDraft
+              ? "Retry preparing the workspace before chatting."
+              : !selectedDraft
+                ? "Preparing your workspace?"
+                : selectedDraft.status === "archived"
+                  ? "Workspace is unavailable."
+                  : readingFile
+                    ? "Reading the attached file…"
+                    : reviewing
+                      ? "Loading workspace changes…"
+                      : !session || connectionError
+                        ? "Connecting to Q-Rex…"
+                        : session.busy
+                          ? "The agent is working. Stop it before sending another message."
+                          : !session.provider || !session.model
+                            ? "Configure and select a tested provider model in Provider settings."
+                            : !message.trim()
+                              ? "Enter a message."
+                              : undefined;
   return (
     <div ref={widgetDrag.ref} style={widgetDrag.style} className={home ? "agent-widget agent-home" : "agent-widget"}>
       {session?.explorationActive && <ExplorationPreview key={activeDraftId} />}
