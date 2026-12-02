@@ -301,6 +301,12 @@ async function searchContextFiles(workspace, query) {
   return matches.sort((a, b) => a.localeCompare(b)).slice(0, 30);
 }
 
+const dependencyExcludes = [
+  ":(exclude,top,literal)node_modules",
+  ":(exclude,top,literal)e2e/node_modules",
+  ":(exclude,top,literal)packages/internal/test-utils/node_modules",
+];
+
 export async function workspaceDiff(workspace, baseline = "HEAD") {
   const options = { cwd: workspace, maxBuffer: 2 * 1024 * 1024, timeout: 30000 };
   const tracked = await execFileAsync(
@@ -308,7 +314,11 @@ export async function workspaceDiff(workspace, baseline = "HEAD") {
     ["diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", baseline, "--"],
     options,
   );
-  const others = await execFileAsync("git", ["ls-files", "--others", "--exclude-standard", "-z"], options);
+  const others = await execFileAsync(
+    "git",
+    ["ls-files", "--others", "--exclude-standard", "-z", "--", ".", ...dependencyExcludes],
+    options,
+  );
   let patch = tracked.stdout;
   if (Buffer.byteLength(patch) > 1048576) throw new Error("Changes are too large to display in the agent panel.");
   for (const file of others.stdout.split("\0").filter(Boolean)) {
@@ -317,7 +327,7 @@ export async function workspaceDiff(workspace, baseline = "HEAD") {
     if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error("Cannot review a file outside the workspace.");
     const info = await lstat(absolute);
     if (!info.isFile() || info.size > 262144)
-      throw new Error("A new file is too large or cannot be reviewed as a regular file.");
+      throw new Error(`A new file is too large or cannot be reviewed as a regular file: ${JSON.stringify(file)}.`);
     try {
       await execFileAsync(
         "git",
@@ -340,7 +350,11 @@ export async function workspaceDiff(workspace, baseline = "HEAD") {
 export async function scenarioChanges(workspace, baseline = "HEAD") {
   const options = { cwd: workspace, maxBuffer: 2 * 1024 * 1024, timeout: 30000 };
   const tracked = await execFileAsync("git", ["diff", "--name-only", "-z", baseline, "--"], options);
-  const untracked = await execFileAsync("git", ["ls-files", "--others", "--exclude-standard", "-z"], options);
+  const untracked = await execFileAsync(
+    "git",
+    ["ls-files", "--others", "--exclude-standard", "-z", "--", ".", ...dependencyExcludes],
+    options,
+  );
   const paths = [...new Set(`${tracked.stdout}\0${untracked.stdout}`.split("\0").filter(Boolean))].sort();
   const featureFiles = paths.filter((file) => file.startsWith("e2e/tests/bdd/features/") && file.endsWith(".feature"));
   const hasImplementation = paths.some(
@@ -946,7 +960,11 @@ export function createSession({
         throw new Error("Changes have changed since review. Review them again.");
       const options = { cwd: workspace, maxBuffer: 2 * 1024 * 1024, timeout: 30000 };
       const untracked = (
-        await execFileAsync("git", ["ls-files", "--others", "--exclude-standard", "-z"], options)
+        await execFileAsync(
+          "git",
+          ["ls-files", "--others", "--exclude-standard", "-z", "--", ".", ...dependencyExcludes],
+          options,
+        )
       ).stdout
         .split("\0")
         .filter(Boolean);
@@ -1005,7 +1023,7 @@ export function createSession({
         branchCandidate = branchName;
         save();
       }
-      await execFileAsync("git", ["add", "--all", "--"], options);
+      await execFileAsync("git", ["add", "--all", "--", ".", ...dependencyExcludes], options);
       const after = await workspaceDiff(workspace, baseCommit);
       if (createHash("sha256").update(after).digest("hex") !== digest)
         throw new Error("Changes have changed since review. Review them again.");
