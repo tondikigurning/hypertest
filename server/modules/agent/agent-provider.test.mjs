@@ -22,8 +22,15 @@ import {
 
 test("provider errors give actionable diagnostics without exposing upstream messages", () => {
   assert.match(providerConnectionError({ providerStatus: 401 }), /API key/);
+  assert.match(providerConnectionError({ providerStatus: 401 }), /HTTP 401/);
   assert.match(providerConnectionError({ providerStatus: 404 }), /\/v1/);
   assert.match(providerConnectionError({ cause: { code: "ENOTFOUND" } }), /DNS/);
+  assert.match(providerConnectionError({ cause: { code: "ENOTFOUND" } }), /ENOTFOUND/);
+  assert.match(providerConnectionError(new Error("fetch failed", { cause: { code: "ETIMEDOUT" } })), /ETIMEDOUT/);
+  assert.match(
+    providerConnectionError(new Error("fetch failed", { cause: { code: "DEPTH_ZERO_SELF_SIGNED_CERT" } })),
+    /DEPTH_ZERO_SELF_SIGNED_CERT/,
+  );
   assert.match(providerConnectionError({ name: "TimeoutError" }), /timed out/);
   assert.doesNotMatch(providerConnectionError(new Error("secret-fixture")), /secret-fixture/);
   assert.match(
@@ -165,6 +172,7 @@ test("local model discovery uses the configured endpoint and filters malformed I
   const server = createServer((req, res) => {
     assert.equal(req.url, "/v1/models");
     assert.equal(req.headers.authorization, "Bearer fake-test-key");
+    assert.match(req.headers["user-agent"], /^Mozilla\/5\.0/);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
       JSON.stringify({
@@ -185,6 +193,10 @@ test("local model discovery uses the configured endpoint and filters malformed I
     "router/model",
     "local:latest",
   ]);
+  assert.deepEqual(
+    await discoverCompatibleModels({ provider: "9router", apiKey: "fake-test-key", baseUrl: `${baseUrl}///` }),
+    ["router/model", "local:latest"],
+  );
   assert.equal(
     await getAgentModelContextWindow({
       provider: "9router",
@@ -222,6 +234,7 @@ test("model discovery reports authentication errors without returning the provid
     assert.fail("Expected authentication failure");
   } catch (error) {
     assert.match(providerConnectionError(error), /API key/);
+    assert.match(providerConnectionError(error), /HTTP 401/);
     assert.doesNotMatch(providerConnectionError(error), /sensitive provider detail/);
   }
 });

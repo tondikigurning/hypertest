@@ -68,8 +68,29 @@ const providerIds = new Set(agentProviders.map((provider) => provider.id));
 const modelIdPattern = /^[A-Za-z0-9@_][A-Za-z0-9._:/@+-]{0,191}$/;
 const customModelAgents = new WeakMap();
 const compatibleProviderName = "automationOpenAICompatible";
+const modelDiscoveryUserAgent = "Mozilla/5.0 (compatible; Hypertest/1.0)";
 
 export function providerConnectionError(error, { baseUrl } = {}) {
+  const message = describeProviderConnectionError(error, { baseUrl });
+  const pending = [error];
+  const seen = new Set();
+  const codes = new Set();
+  while (pending.length && seen.size < 20) {
+    const current = pending.pop();
+    if (!current || typeof current !== "object" || seen.has(current)) continue;
+    seen.add(current);
+    if (typeof current.code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(current.code)) codes.add(current.code);
+    if (current.cause) pending.push(current.cause);
+    if (Array.isArray(current.errors)) pending.push(...current.errors);
+  }
+  const details = [];
+  if (Number.isInteger(error?.providerStatus)) details.push(`HTTP ${error.providerStatus}`);
+  if (codes.size) details.push([...codes].join(", "));
+  if (error?.name === "TimeoutError") details.push("TimeoutError");
+  return details.length ? `${message} (${details.join("; ")})` : message;
+}
+
+function describeProviderConnectionError(error, { baseUrl } = {}) {
   if (error?.message === "The saved provider API key could not be decrypted. Check the configured encryption key.")
     return "The saved API key could not be decrypted. Restore the original Hypertest encryption key or replace this provider key.";
   if (error?.message === "Configure AGENT_ENCRYPTION_KEY before using provider API keys.")
@@ -112,6 +133,8 @@ export function providerConnectionError(error, { baseUrl } = {}) {
   if (error?.message === "The endpoint must resolve only to public IP addresses.")
     return "The provider hostname resolved to a non-public address. Check DNS from the Hypertest server.";
   if (error instanceof SyntaxError) return "The provider returned invalid JSON for its model list. Check the base URL.";
+  if (error?.message === "fetch failed")
+    return "The network request failed (fetch failed). Check connectivity and TLS.";
   return "Could not load models. Check the endpoint, credentials, TLS, and model-list support.";
 }
 
@@ -188,7 +211,7 @@ export async function normalizeOpenAICompatibleBaseUrl(value) {
     throw new Error("Enter a valid endpoint URL.");
   }
   await assertPublicEndpoint(url);
-  return url.toString().replace(/\/$/, "");
+  return url.toString().replace(/\/+$/, "");
 }
 
 export function isAgentProvider(value) {
@@ -296,8 +319,8 @@ async function readCompatibleModels({ provider, apiKey, baseUrl }) {
   if (!isCompatibleAgentProvider(provider)) throw new Error("Model discovery is not available for this provider.");
   const { agent, safeFetch } = compatibleConnection({ apiKey, baseUrl });
   try {
-    const response = await safeFetch(`${baseUrl.replace(/\/$/, "")}/models`, {
-      headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {},
+    const response = await safeFetch(`${baseUrl.replace(/\/+$/, "")}/models`, {
+      headers: { "user-agent": modelDiscoveryUserAgent, ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok || !response.body) {
@@ -364,7 +387,9 @@ async function readProviderModels(url, headers) {
   });
   if (!response.ok || !response.body) {
     await response.body?.cancel();
-    throw new Error("Could not retrieve models from this provider.");
+    const error = new Error("Could not retrieve models from this provider.");
+    error.providerStatus = response.status;
+    throw error;
   }
 
   const reader = response.body.getReader();
