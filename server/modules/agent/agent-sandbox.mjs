@@ -23,6 +23,7 @@ const sandboxSources = [
   ],
   ["server/modules/agent/draft-run.mjs", join(root, "server/modules/agent/draft-run.mjs")],
   ["server/modules/runs/local-run-service.mjs", join(root, "server/modules/runs/local-run-service.mjs")],
+  ["server/modules/runs/run-selection.mjs", join(root, "server/modules/runs/run-selection.mjs")],
 ];
 const maxBuildMs = 15 * 60 * 1000;
 const maxSnapshotBytes = 512 * 1024 * 1024;
