@@ -39,6 +39,11 @@ try {
   stage = "copying the draft";
   // /draft is an empty tmpfs mount, so the destination directory already exists.
   await cp("/snapshot", workspace, { recursive: true, force: false });
+  // The runner and reporter must come from the same Hypertest runtime, even for older draft bases.
+  await cp(
+    "/workspace/server/modules/runs/playwright-reporter.mjs",
+    join(workspace, "server/modules/runs/playwright-reporter.mjs"),
+  );
   stage = "preparing draft dependencies";
   const dependencyLinks = [
     ["/workspace/node_modules", join(workspace, "node_modules")],

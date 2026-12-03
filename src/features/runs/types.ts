@@ -23,6 +23,7 @@ export interface Run {
     title: string;
     status: string;
     durationMs?: number;
+    error?: string;
     steps: Array<{ id: number; title: string; status: string; durationMs?: number }>;
     attachments: Array<{ index: number; contentType: string }>;
   }>;

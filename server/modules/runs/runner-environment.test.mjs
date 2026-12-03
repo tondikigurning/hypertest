@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { writeFileSync } from "node:fs";
 import test from "node:test";
 import { createLocalRunService } from "./local-run-service.mjs";
 
@@ -64,5 +65,45 @@ test("unexpected runner errors log their stage and code without sensitive detail
     assert.doesNotMatch(JSON.stringify(logged), /sensitive fixture password/);
   } finally {
     service.dispose();
+  }
+});
+
+test("draft run exposes sanitized test errors while ordinary runs omit them", async () => {
+  for (const includeError of [false, true]) {
+    let finish;
+    const finished = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const service = createLocalRunService({
+      fingerprint: () => "fixture",
+      sanitizeTestError: includeError ? (error) => error.replaceAll("fixture-secret", "[redacted]") : undefined,
+      onFinished: async () => finish(),
+      spawnProcess: (_command, _args, options) => {
+        const child = new EventEmitter();
+        const fixture = { testId: "test-1", scenarioId: "fixture", title: "fixture" };
+        writeFileSync(
+          options.env.EVENTS_FILE,
+          `${[
+            { type: "run-started", tests: [fixture] },
+            { type: "test-finished", ...fixture, status: "failed", error: "Missing locator fixture-secret" },
+          ]
+            .map((event) => JSON.stringify(event))
+            .join("\n")}\n`,
+        );
+        process.nextTick(() => child.emit("close", 1));
+        return child;
+      },
+    });
+    try {
+      service.start(
+        { selection: { kind: "scenario", scenarioId: "fixture" }, ids: ["fixture"], files: ["a.feature"] },
+        {},
+      );
+      await finished;
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(service.publicRun().tests[0].error, includeError ? "Missing locator [redacted]" : undefined);
+    } finally {
+      service.dispose();
+    }
   }
 });

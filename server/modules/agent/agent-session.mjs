@@ -1079,7 +1079,10 @@ export function createSession({
   async function startDraft(input, environment, variables, fromAgent = false, signal) {
     if (!workspace || (busy && !fromAgent) || committing || draftStarting)
       throw new Error("The draft workspace is unavailable or busy.");
-    if (draftRunner) throw new Error("Save or discard the previous draft run evidence before starting another run.");
+    if (draftRunner)
+      throw new Error(
+        "The previous draft run is still active or its evidence is being saved in the open Hypertest browser. Wait for saving to finish. If saving fails, open that scenario's draft results and use Discard temporary evidence, or retry saving.",
+      );
     if (!environment || input?.safetyAcknowledged !== true)
       throw new Error("Confirm the target and E2E-owned data for this scenario before running.");
     if (
@@ -1130,6 +1133,11 @@ export function createSession({
       throw new Error("Select a scenario with a unique executable ID before running a draft test.");
     if (dataOwner !== "e2e-owned")
       throw new Error("Draft execution requires E2E-owned test data. Shared or unknown data remains read-only.");
+    // The browser polls once a second and owns saving temporary evidence. Give it time to clear a finished run.
+    const evidenceDeadline = Date.now() + 5000;
+    while (draftRunner && !draftRunner.active() && Date.now() < evidenceDeadline && !signal?.aborted) {
+      await new Promise((resolveTimer) => setTimeout(resolveTimer, 250));
+    }
     if (!environment?.target) throw new Error("Select an environment before running a draft test.");
     if (
       !variables ||
@@ -1162,19 +1170,21 @@ export function createSession({
       true,
       signal,
     );
+    // The browser can save and clear the session's reference while the agent is awaiting this result.
+    const activeRun = draftRunner;
     const startedAt = Date.now();
-    while (draftRunner?.active()) {
+    while (activeRun.active()) {
       if (signal?.aborted) {
-        await draftRunner.cancel();
+        await activeRun.cancel();
         break;
       }
       if (Date.now() - startedAt > 12 * 60 * 1000) {
-        await draftRunner.cancel();
+        await activeRun.cancel();
         break;
       }
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 500));
     }
-    const result = draftRun();
+    const result = activeRun.publicRun();
     if (!result) throw new Error("The isolated draft runner returned no result.");
     const resultLines = [
       `Draft test result: ${result.status}${result.timedOut ? " (time limit reached)" : ""}`,
@@ -1195,7 +1205,7 @@ export function createSession({
       status: result.status,
       scenarioId: result.scenarioId,
       target: result.target,
-      tests: result.tests.map(({ title, status, durationMs, steps }) => ({
+      tests: result.tests.map(({ title, status, durationMs, steps, error }) => ({
         title,
         status,
         durationMs,
@@ -1203,8 +1213,11 @@ export function createSession({
           variables.E2E_USERNAME,
           variables.E2E_PASSWORD,
         ]),
+        error: error ? redactAgentText(error, [variables.E2E_USERNAME, variables.E2E_PASSWORD]) : undefined,
       })),
       timedOut: result.timedOut,
+      done: result.done,
+      stage: result.stage,
       evidenceUpload: result.evidenceUpload,
       isolated: true,
       error: result.error,

@@ -820,6 +820,60 @@ test("draft execution tool is present but cannot run before the implementation s
   assert.ok(requests.some((request) => request.tools?.some((item) => item.function?.name === "run_draft_scenario")));
 });
 
+test("agent receives draft failure after the browser clears the completed run", async (t) => {
+  const feature = `Feature: Orders\n  @${scenarioId}\n  Scenario: List orders\n    Given the orders page is open\n`;
+  const responses = [
+    { tool: "use_skill", input: { skill: "write-e2e-code" } },
+    { tool: "write_file", input: { path: "e2e/tests/bdd/steps/example/orders.steps.ts", content: "// draft\n" } },
+    { tool: "run_draft_scenario", input: { scenarioId, file: "example/orders.feature", dataOwner: "e2e-owned" } },
+    { text: "Inspected the result." },
+  ];
+  let active = true;
+  let started;
+  const running = new Promise((resolve) => {
+    started = resolve;
+  });
+  const { session, requests } = await workflow(
+    t,
+    responses,
+    {
+      startIsolatedDraftRun: async () => {
+        started();
+        return {
+          active: () => active,
+          publicRun: () => ({
+            scenarioId,
+            status: "failed",
+            done: true,
+            target: "https://example.invalid",
+            tests: [{ title: "List orders", status: "failed", error: "Locator timed out for [redacted]", steps: [] }],
+          }),
+          dispose: async () => {},
+        };
+      },
+    },
+    { [featurePath]: feature },
+  );
+  session.setAllowAll(true);
+  await session.send(
+    "Run the draft scenario.",
+    undefined,
+    undefined,
+    [],
+    undefined,
+    { label: "Test", target: "https://example.invalid" },
+    { E2E_USERNAME: "fixture-user", E2E_PASSWORD: "fixture-password" },
+  );
+  await running;
+  // Let the tool capture its run reference before the browser saves and clears it.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  active = false;
+  await session.discardDraftRun();
+  await waitFor(session, (state) => !state.busy);
+  assert.match(JSON.stringify(requests), /Locator timed out for \[redacted\]/);
+  assert.doesNotMatch(JSON.stringify(requests), /fixture-password|fixture-user/);
+});
+
 test("browser locator inspection stays read-only and CLI option overrides are rejected", async () => {
   const calls = [];
   const tools = createAgentTools({

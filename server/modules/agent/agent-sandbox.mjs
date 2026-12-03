@@ -23,6 +23,7 @@ const sandboxSources = [
   ],
   ["server/modules/agent/draft-run.mjs", join(root, "server/modules/agent/draft-run.mjs")],
   ["server/modules/runs/local-run-service.mjs", join(root, "server/modules/runs/local-run-service.mjs")],
+  ["server/modules/runs/playwright-reporter.mjs", join(root, "server/modules/runs/playwright-reporter.mjs")],
   ["server/modules/runs/run-selection.mjs", join(root, "server/modules/runs/run-selection.mjs")],
 ];
 const maxBuildMs = 15 * 60 * 1000;
@@ -269,7 +270,7 @@ function publicRun(run) {
     target: run.target,
     stage: run.stage,
     executionDone: Boolean(run.executionDone),
-    done: run.done,
+    done: Boolean(run.done && run.processExited),
     error: run.error,
     status: run.status,
     timedOut: Boolean(run.timedOut),
@@ -411,6 +412,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
     status: "running",
     error: undefined,
     timedOut: false,
+    processExited: false,
   };
   let child;
   let output = "";
@@ -521,6 +523,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
         run.error = "Docker could not start the isolated test runner.";
         run.status = "unavailable";
         run.done = true;
+        run.processExited = true;
         void cleanup();
         resolveExit();
       });
@@ -536,10 +539,15 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
         }
         if (code !== 0 && !run.error) run.error = "The isolated test runner stopped unexpectedly.";
         if (!run.done) {
-          run.done = true;
           run.status = code === 0 ? run.status : "unavailable";
           if (code !== 0) run.stage = "finished without a verified result";
         }
+        run.done = true;
+        run.processExited = true;
+        if (run.timedOut) run.status = "timed out";
+        run.tests = (run.tests || []).map((test) =>
+          test.status === "running" || test.status === "pending" ? { ...test, status: "interrupted" } : test,
+        );
         void cleanup();
         resolveExit();
       });
@@ -559,6 +567,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       run.error = "Docker could not start the isolated test runner.";
       run.status = "unavailable";
       run.done = true;
+      run.processExited = true;
       void cleanup();
       resolveExit();
     }
@@ -566,7 +575,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
 
   return {
     publicRun: () => publicRun(run),
-    active: () => !run.done,
+    active: () => !run.processExited,
     matches: (id) => id === run.id,
     liveFrame: events.liveFrame,
     outputPath: () => join(artifactRunDirectory() || join(artifactRoot, "tmp"), "output"),
@@ -579,7 +588,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       return path ? { ...attachment, path } : undefined;
     },
     async cancel() {
-      if (run.done) return publicRun(run);
+      if (run.processExited) return publicRun(run);
       run.cancelRequested = true;
       run.stage = "stopping isolated test runner";
       await docker(["stop", "--time", "5", containerName], 15000).catch(() => {});
@@ -591,7 +600,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       return publicRun(run);
     },
     async dispose() {
-      if (!run.done) throw new Error("Wait for the isolated draft run to finish.");
+      if (!run.processExited) throw new Error("Wait for the isolated draft run to finish.");
       await processExited;
       await cleanup();
       const artifactRelative = relative(resolve(tmpdir()), resolve(artifactRoot));
