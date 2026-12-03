@@ -4197,6 +4197,62 @@ body:has(dialog[open]) .floating-run {
   justify-content: flex-end;
   gap: 8px;
 }
+.draft-confirm-dialog {
+  width: min(540px, calc(100vw - 32px));
+}
+.draft-confirm-details {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0;
+  color: #39445a;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.draft-confirm-details dl {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #e3e5ef;
+  border-radius: 10px;
+  background: #f8f8fc;
+}
+.draft-confirm-details dl div {
+  display: grid;
+  grid-template-columns: 105px minmax(0, 1fr);
+  gap: 12px;
+}
+.draft-confirm-details dt {
+  color: #697287;
+}
+.draft-confirm-details dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.draft-confirm-details dd span {
+  display: block;
+  color: #697287;
+  font-weight: 400;
+}
+.draft-confirm-details p {
+  margin: 0;
+}
+.draft-confirm-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #ddd7ec;
+  border-radius: 10px;
+  background: #faf8ff;
+  cursor: pointer;
+}
+.draft-confirm-consent input {
+  flex: none;
+  margin-top: 4px;
+  accent-color: #5f4b9a;
+}
 .draft-run-confirm-actions button {
   min-height: 36px;
   padding: 8px 14px;

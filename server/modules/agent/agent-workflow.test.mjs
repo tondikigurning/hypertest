@@ -596,7 +596,7 @@ test("chat hands off skills and reviews artifacts without running workspace scen
   );
 });
 
-test("scenario-only batches can be reviewed cumulatively before implementation changes", async (t) => {
+test("scenario review tracks the current snapshot alongside implementation changes", async (t) => {
   const { session, workspace } = await workflow(t, [{ text: "Ready." }]);
   await session.send("Prepare scenario batches.");
   await waitFor(session, (state) => !state.busy);
@@ -627,7 +627,10 @@ test("scenario-only batches can be reviewed cumulatively before implementation c
   await mkdir(join(implementation, ".."), { recursive: true });
   await writeFile(implementation, "// implementation\n");
   await writeFile(featureFile, `${second}  Scenario: Duplicate\n    Given an order\n`);
-  await assert.rejects(session.approveScenarios((await session.diff()).digest), /already contains E2E implementation/);
+  const mixedReview = await session.diff();
+  await assert.rejects(session.approveScenarios(firstReview.digest), /changed since review/);
+  await session.approveScenarios(mixedReview.digest);
+  assert.equal((await session.diff()).scenarioApproved, true);
   assert.equal(await readFile(implementation, "utf8"), "// implementation\n");
 });
 

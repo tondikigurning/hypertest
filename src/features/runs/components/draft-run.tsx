@@ -22,6 +22,7 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
   const [starting, setStarting] = useState(false);
   const [showLive, setShowLive] = useState(false);
   const [confirmation, setConfirmation] = useState<"run" | "discard">();
+  const [reviewedData, setReviewedData] = useState(false);
   const [currentDigest, setCurrentDigest] = useState("");
   const [activeDraftId, setActiveDraftId] = useState(() => getActiveDraftId());
   const target = config?.environments.find((entry) => entry.id === environment)?.target;
@@ -120,6 +121,7 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
               return;
             }
             setActionError("");
+            setReviewedData(false);
             setConfirmation("run");
           }}
         >
@@ -222,31 +224,57 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
       {showLive && run && <LiveRun run={run} draft onClose={() => setShowLive(false)} />}
       {confirmation && (
         <Modal
-          className="group-run-dialog"
+          className="group-run-dialog draft-confirm-dialog"
           labelledBy="draft-run-confirm-title"
           onClose={() => setConfirmation(undefined)}
         >
           <RunDialogHeading
             titleId="draft-run-confirm-title"
-            title={confirmation === "run" ? "Run scenario" : "Discard temporary evidence?"}
+            title={confirmation === "run" ? "Run draft scenario" : "Discard temporary evidence?"}
             description={
               confirmation === "run" ? scenario.title : "This removes the temporary evidence for this draft run."
             }
             closeLabel="Close confirmation"
             onClose={() => setConfirmation(undefined)}
           />
-          {confirmation === "run" ? (
-            <p>
-              By running, I confirm that I reviewed the scenario, setup and implementation and will use only E2E-owned
-              data: search, create, then skip if suitable data is unavailable.
-            </p>
-          ) : null}
+          {confirmation === "run" && (
+            <div className="draft-confirm-details">
+              <dl>
+                <div>
+                  <dt>Scenario</dt>
+                  <dd>{scenario.id}</dd>
+                </div>
+                <div>
+                  <dt>Environment</dt>
+                  <dd>
+                    {environment} <span>{target}</span>
+                  </dd>
+                </div>
+              </dl>
+              <p>
+                This run can change data in the selected environment. Its results are saved separately from official
+                results.
+              </p>
+              <label className="draft-confirm-consent">
+                <input
+                  type="checkbox"
+                  checked={reviewedData}
+                  onChange={(event) => setReviewedData(event.target.checked)}
+                />
+                <span>
+                  I reviewed the scenario, setup and implementation. It uses E2E-owned data, creating it when needed and
+                  skipping if suitable data is unavailable.
+                </span>
+              </label>
+            </div>
+          )}
           <div className="draft-run-confirm-actions">
             <button type="button" onClick={() => setConfirmation(undefined)}>
               Cancel
             </button>
             <button
               type="button"
+              disabled={confirmation === "run" && !reviewedData}
               onClick={() => {
                 const action = confirmation;
                 setConfirmation(undefined);

@@ -912,8 +912,6 @@ export function createSession({
     if (changes.scenarioDigest === approvedScenarioDigest) return `${snapshot} Manually approved in Chat or Changes.`;
     if (allowAll)
       return `${snapshot} Allow all is active. The scenario gate is bypassed automatically for this session.`;
-    if (changes.hasImplementation)
-      return `${snapshot} Manual approval requires a scenario-only draft. Preserve implementation changes and follow the recovery steps in Changes.`;
     return `${snapshot} Manual approval is pending in Chat or Changes.`;
   }
 
@@ -931,11 +929,6 @@ export function createSession({
       if (!changes.scenarioDigest) throw new Error("There are no scenario changes to approve.");
       if (changes.scenarioDigest === approvedScenarioDigest)
         throw new Error("This scenario version is already approved.");
-      const pendingChanges = await scenarioChanges(workspace);
-      if (pendingChanges.hasImplementation && changes.scenarioDigest !== approvedScenarioDigest)
-        throw new Error(
-          "Review is blocked because the workspace already contains E2E implementation changes. Preserve those changes separately and remove them from this draft before approving the scenario changes.",
-        );
       const confirmed = await workspaceDiff(workspace, baseCommit);
       if (createHash("sha256").update(confirmed).digest("hex") !== digest)
         throw new Error("Changes have changed since review. Review them again.");

@@ -456,11 +456,12 @@ export function AgentWidget({
   const [answerDetails, setAnswerDetails] = useState<Record<string, string>>({});
   const [patch, setPatch] = useState<string>();
   const [reviewDigest, setReviewDigest] = useState<string>();
+  const [scenarioAnswer, setScenarioAnswer] = useState<{ digest: string; answer: "yes" | "no" }>();
+  const [declinedScenarioDigest, setDeclinedScenarioDigest] = useState<string>();
   const [reviewNotice, setReviewNotice] = useState("");
   const [scenarioReview, setScenarioReview] = useState<{
     hasChanges: boolean;
     approved: boolean;
-    hasImplementation: boolean;
   }>();
   const [preview, setPreview] = useState<Array<DraftFeature>>([]);
   const [commitMessage, setCommitMessage] = useState("");
@@ -914,7 +915,6 @@ export function AgentWidget({
         baseCommit?: string;
         baseBranch?: string;
         scenarioApproved?: boolean;
-        hasImplementation?: boolean;
         preview?: Array<DraftFeature>;
         error?: string;
       };
@@ -934,7 +934,6 @@ export function AgentWidget({
       setScenarioReview({
         hasChanges: Boolean(result.scenarioDigest),
         approved: Boolean(result.scenarioApproved),
-        hasImplementation: Boolean(result.hasImplementation),
       });
       setPreview(result.preview ?? []);
     } catch (cause) {
@@ -1236,7 +1235,6 @@ export function AgentWidget({
     (scenarioReview?.hasChanges && !scenarioReview.approved && !session?.allowAll) || session?.syncConflicts?.length,
   );
   const syncApprovalBlocked = Boolean(scenarioReview?.hasChanges && !scenarioReview.approved && !session?.allowAll);
-  const automaticApprovalNeeded = Boolean(syncApprovalBlocked && scenarioReview?.hasImplementation);
   const statusLabel =
     selectedDraft?.status === "archived" && mood !== "offline"
       ? "Draft archived"
@@ -1669,9 +1667,7 @@ export function AgentWidget({
                       ? "Allow all is active: this scenario gate is bypassed automatically, without a human review."
                       : scenarioReview.approved
                         ? "Approved for this scenario version."
-                        : scenarioReview.hasImplementation
-                          ? "Manual approval is blocked because this draft contains implementation changes. Open Changes for the next steps."
-                          : "Q-Rex prepared scenario changes. Review the preview and full diff, then explicitly approve this version before implementation."}
+                        : "Review the scenario preview and the full diff in Changes before answering."}
                   </p>
                   <ul>
                     {preview.map((feature) => (
@@ -1693,16 +1689,61 @@ export function AgentWidget({
                     <button type="button" disabled={reviewing || sending} onClick={() => void reviewDiff()}>
                       Open Changes
                     </button>
-                    {!session?.allowAll && !scenarioReview.approved && !scenarioReview.hasImplementation && (
-                      <button
-                        type="button"
-                        disabled={reviewing || sending || !reviewDigest || Boolean(session?.syncConflicts?.length)}
-                        onClick={() => void approveScenarios()}
-                      >
-                        {sending ? "Approving?" : "Approve scenario changes"}
-                      </button>
-                    )}
                   </div>
+                  {!session?.allowAll && !scenarioReview.approved && (
+                    <form
+                      className="agent-form agent-questions"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        if (scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "yes") {
+                          void approveScenarios();
+                        } else if (scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "no") {
+                          setDeclinedScenarioDigest(reviewDigest);
+                        }
+                      }}
+                    >
+                      <fieldset>
+                        <legend>Do you approve the scenario changes shown in Changes?</legend>
+                        <label>
+                          <input
+                            type="radio"
+                            name="scenario-approval"
+                            checked={scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "yes"}
+                            onChange={() => reviewDigest && setScenarioAnswer({ digest: reviewDigest, answer: "yes" })}
+                          />
+                          Yes, approve these scenarios
+                          <small>Applies to the current scenario version. Live-data approval is separate.</small>
+                        </label>
+                        <label>
+                          <input
+                            type="radio"
+                            name="scenario-approval"
+                            checked={scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "no"}
+                            onChange={() => reviewDigest && setScenarioAnswer({ digest: reviewDigest, answer: "no" })}
+                          />
+                          No, I want changes
+                          <small>Tell Q-Rex what to change in the chat.</small>
+                        </label>
+                      </fieldset>
+                      {declinedScenarioDigest === reviewDigest && scenarioAnswer?.answer === "no" ? (
+                        <p role="status">Approval is pending. Describe the changes you want in the chat.</p>
+                      ) : (
+                        <button
+                          type="submit"
+                          disabled={
+                            reviewing ||
+                            sending ||
+                            !reviewDigest ||
+                            scenarioAnswer?.digest !== reviewDigest ||
+                            !scenarioAnswer?.answer ||
+                            Boolean(session?.syncConflicts?.length)
+                          }
+                        >
+                          {sending ? "Submitting…" : "Submit answer"}
+                        </button>
+                      )}
+                    </form>
+                  )}
                 </section>
               )}
               {session?.busy && !session.userRequest && !session.approvalRequest && (
@@ -1824,19 +1865,14 @@ export function AgentWidget({
                     <p>Allow all is enabled. Scenario changes can proceed without manual approval.</p>
                   ) : scenarioReview.approved ? (
                     <p>Approved for the current scenario version. Changes to it will require another review.</p>
-                  ) : scenarioReview.hasImplementation ? (
-                    <p>
-                      Manual approval is unavailable because implementation code is already in this draft. The approval
-                      control and its scope are shown beside Sync below.
-                    </p>
                   ) : (
                     <>
                       <p>
                         Review the scenario preview and file changes below, then approve this version before
                         implementation or submission.
                       </p>
-                      <AgentWorkspaceButton type="button" disabled={sending} onClick={() => void approveScenarios()}>
-                        Approve scenario changes
+                      <AgentWorkspaceButton type="button" disabled={sending} onClick={() => setView("chat")}>
+                        Answer in Chat
                       </AgentWorkspaceButton>
                     </>
                   )}
@@ -1923,31 +1959,9 @@ export function AgentWidget({
                     Check the conversation for test results. Creating a PR does not mean tests passed. The PR uses the
                     GitHub CLI account on this computer and appears in PR history.
                   </p>
-                  {automaticApprovalNeeded && (
-                    <fieldset className="agent-sync-approval-gate">
-                      <legend id="agent-sync-approval-title">Approval needed before syncing</legend>
-                      <p>
-                        This draft already has implementation code, so its scenario changes cannot be manually approved
-                        here. Turn on automatic approvals for this session to continue.
-                      </p>
-                      <label className="agent-sync-approval-toggle">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(session?.allowAll)}
-                          disabled={sending}
-                          onChange={(event) => void setAllowAll(event.target.checked)}
-                        />
-                        <span>Allow all agent approvals for this session</span>
-                      </label>
-                      <p className="agent-sync-approval-scope">
-                        This also allows PRD, flow and live-data approvals for the selected environment. It turns off
-                        when the API restarts or the chat resets.
-                      </p>
-                    </fieldset>
-                  )}
-                  {syncApprovalBlocked && !automaticApprovalNeeded && (
+                  {syncApprovalBlocked && (
                     <p className="agent-sync-approval-hint" role="status">
-                      Approve the scenario changes above before syncing.
+                      Review the scenario changes and answer the approval question in Chat before syncing.
                     </p>
                   )}
                   <AgentWorkspaceButton
@@ -2014,7 +2028,15 @@ export function AgentWidget({
               {error || session?.error || "Cannot connect to the local Hypertest API. Retrying..."}
             </AgentAlert>
           )}
-          {session?.approvalRequest ? (
+          {view !== "chat" && session?.approvalRequest && (
+            <div className="agent-form agent-approval">
+              <p>Q-Rex is waiting for your decision in Chat.</p>
+              <button type="button" onClick={() => setView("chat")}>
+                Go to Chat
+              </button>
+            </div>
+          )}
+          {view === "chat" && session?.approvalRequest ? (
             <fieldset className="agent-form agent-approval">
               <legend>
                 {session.approvalRequest.kind === "data-safety"
@@ -2057,7 +2079,7 @@ export function AgentWidget({
                 </button>
               </div>
             </fieldset>
-          ) : session?.userRequest ? (
+          ) : view === "chat" && session?.userRequest ? (
             <form
               className="agent-form agent-questions"
               onSubmit={(event) => {
