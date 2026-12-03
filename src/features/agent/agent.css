@@ -1152,6 +1152,12 @@ body:has(dialog[open]) .agent-widget:not(:has(.agent-confirm-dialog[open])) {
 }
 .agent-messages:has(.agent-welcome) {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.agent-messages:has(.agent-welcome) .agent-scenario-request {
+  width: min(100%, 720px);
+  flex-shrink: 0;
 }
 .agent-welcome {
   flex-shrink: 0;
@@ -3308,6 +3314,10 @@ body:has(dialog[open]) .agent-widget:not(:has(.agent-confirm-dialog[open])) {
   margin: 8px 0;
   padding-left: 20px;
   overflow-wrap: anywhere;
+}
+.agent-scenario-request li span {
+  display: block;
+  margin-top: 4px;
 }
 
 .agent-scenario-actions {
