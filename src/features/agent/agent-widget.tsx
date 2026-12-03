@@ -1655,97 +1655,98 @@ export function AgentWidget({
                   ))
                 ),
               )}
-              {scenarioReview?.hasChanges && !session?.busy && !session?.approvalRequest && !session?.userRequest && (
-                <section
-                  className="agent-message agent-scenario-request"
-                  aria-label="Scenario review"
-                  aria-live="polite"
-                >
-                  <strong>Scenario review</strong>
-                  <p>
-                    {session?.allowAll
-                      ? "Allow all is active: this scenario gate is bypassed automatically, without a human review."
-                      : scenarioReview.approved
-                        ? "Approved for this scenario version."
-                        : "Review the scenario preview and the full diff in Changes before answering."}
-                  </p>
-                  <ul>
-                    {preview.map((feature) => (
-                      <li key={feature.file}>
-                        <strong>{feature.file}</strong>
-                        {feature.deleted
-                          ? " ? deleted"
-                          : feature.scenarios.map((draft) => (
-                              <span key={draft.line}>
-                                {" "}
-                                ? {draft.id || "No ID"}: {draft.title} (line {draft.line})
-                              </span>
-                            ))}
-                      </li>
-                    ))}
-                  </ul>
-                  <p>Preview lists all scenarios in changed features; the diff identifies the changes.</p>
-                  <div className="agent-scenario-actions">
-                    <button type="button" disabled={reviewing || sending} onClick={() => void reviewDiff()}>
-                      Open Changes
-                    </button>
-                  </div>
-                  {!session?.allowAll && !scenarioReview.approved && (
-                    <form
-                      className="agent-form agent-questions"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        if (scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "yes") {
-                          void approveScenarios();
-                        } else if (scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "no") {
-                          setDeclinedScenarioDigest(reviewDigest);
-                        }
-                      }}
-                    >
-                      <fieldset>
-                        <legend>Do you approve the scenario changes shown in Changes?</legend>
-                        <label>
-                          <input
-                            type="radio"
-                            name="scenario-approval"
-                            checked={scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "yes"}
-                            onChange={() => reviewDigest && setScenarioAnswer({ digest: reviewDigest, answer: "yes" })}
-                          />
-                          Yes, approve these scenarios
-                          <small>Applies to the current scenario version. Live-data approval is separate.</small>
-                        </label>
-                        <label>
-                          <input
-                            type="radio"
-                            name="scenario-approval"
-                            checked={scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "no"}
-                            onChange={() => reviewDigest && setScenarioAnswer({ digest: reviewDigest, answer: "no" })}
-                          />
-                          No, I want changes
-                          <small>Tell Q-Rex what to change in the chat.</small>
-                        </label>
-                      </fieldset>
-                      {declinedScenarioDigest === reviewDigest && scenarioAnswer?.answer === "no" ? (
-                        <p role="status">Approval is pending. Describe the changes you want in the chat.</p>
-                      ) : (
-                        <button
-                          type="submit"
-                          disabled={
-                            reviewing ||
-                            sending ||
-                            !reviewDigest ||
-                            scenarioAnswer?.digest !== reviewDigest ||
-                            !scenarioAnswer?.answer ||
-                            Boolean(session?.syncConflicts?.length)
+              {scenarioReview?.hasChanges &&
+                !scenarioReview.approved &&
+                !session?.allowAll &&
+                !session?.busy &&
+                !session?.approvalRequest &&
+                !session?.userRequest && (
+                  <section
+                    className="agent-message agent-scenario-request"
+                    aria-label="Scenario review"
+                    aria-live="polite"
+                  >
+                    <strong>Scenario review</strong>
+                    <p>Review the scenario preview and the full diff in Changes before answering.</p>
+                    <ul>
+                      {preview.map((feature) => (
+                        <li key={feature.file}>
+                          <strong>{feature.file}</strong>
+                          {feature.deleted
+                            ? " ? deleted"
+                            : feature.scenarios.map((draft) => (
+                                <span key={draft.line}>
+                                  {" "}
+                                  ? {draft.id || "No ID"}: {draft.title} (line {draft.line})
+                                </span>
+                              ))}
+                        </li>
+                      ))}
+                    </ul>
+                    <p>Preview lists all scenarios in changed features; the diff identifies the changes.</p>
+                    <div className="agent-scenario-actions">
+                      <button type="button" disabled={reviewing || sending} onClick={() => void reviewDiff()}>
+                        Open Changes
+                      </button>
+                    </div>
+                    {!session?.allowAll && !scenarioReview.approved && (
+                      <form
+                        className="agent-form agent-questions"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          if (scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "yes") {
+                            void approveScenarios();
+                          } else if (scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "no") {
+                            setDeclinedScenarioDigest(reviewDigest);
                           }
-                        >
-                          {sending ? "Submitting…" : "Submit answer"}
-                        </button>
-                      )}
-                    </form>
-                  )}
-                </section>
-              )}
+                        }}
+                      >
+                        <fieldset>
+                          <legend>Do you approve the scenario changes shown in Changes?</legend>
+                          <label>
+                            <input
+                              type="radio"
+                              name="scenario-approval"
+                              checked={scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "yes"}
+                              onChange={() =>
+                                reviewDigest && setScenarioAnswer({ digest: reviewDigest, answer: "yes" })
+                              }
+                            />
+                            Yes, approve these scenarios
+                            <small>Applies to the current scenario version. Live-data approval is separate.</small>
+                          </label>
+                          <label>
+                            <input
+                              type="radio"
+                              name="scenario-approval"
+                              checked={scenarioAnswer?.digest === reviewDigest && scenarioAnswer?.answer === "no"}
+                              onChange={() => reviewDigest && setScenarioAnswer({ digest: reviewDigest, answer: "no" })}
+                            />
+                            No, I want changes
+                            <small>Tell Q-Rex what to change in the chat.</small>
+                          </label>
+                        </fieldset>
+                        {declinedScenarioDigest === reviewDigest && scenarioAnswer?.answer === "no" ? (
+                          <p role="status">Approval is pending. Describe the changes you want in the chat.</p>
+                        ) : (
+                          <button
+                            type="submit"
+                            disabled={
+                              reviewing ||
+                              sending ||
+                              !reviewDigest ||
+                              scenarioAnswer?.digest !== reviewDigest ||
+                              !scenarioAnswer?.answer ||
+                              Boolean(session?.syncConflicts?.length)
+                            }
+                          >
+                            {sending ? "Submitting…" : "Submit answer"}
+                          </button>
+                        )}
+                      </form>
+                    )}
+                  </section>
+                )}
               {session?.busy && !session.userRequest && !session.approvalRequest && (
                 <div className="agent-working" role="status">
                   <QRex mood="working" />
