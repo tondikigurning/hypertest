@@ -105,9 +105,14 @@ try {
     }
     publish(service.publicRun());
   }
-} catch {
+} catch (cause) {
+  const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+  const detail =
+    stage === "copying the draft" && ["EACCES", "EPERM", "ENOSPC", "ENOENT", "EIO", "EROFS"].includes(code)
+      ? ` (${code})`
+      : "";
   process.stdout.write(
-    `${JSON.stringify({ type: "error", error: `The isolated draft runner failed while ${stage}.` })}\n`,
+    `${JSON.stringify({ type: "error", error: `The isolated draft runner failed while ${stage}${detail}.` })}\n`,
   );
   if (service) {
     try {

@@ -56,6 +56,17 @@ function normalizeDockerPath(path) {
   return path.replaceAll("\\", "/");
 }
 
+function sandboxUser() {
+  const uid = process.env.QREX_SANDBOX_UID;
+  const gid = process.env.QREX_SANDBOX_GID;
+  if ((uid || gid) && (!/^[1-9]\d*$/.test(uid || "") || !/^[1-9]\d*$/.test(gid || "")))
+    throw new Error("The sandbox user and group must both be positive numeric IDs.");
+  return {
+    userArgs: uid ? ["--user", `${uid}:${gid}`] : [],
+    tmpfsIdentity: uid ? `,uid=${uid},gid=${gid},mode=0700` : "",
+  };
+}
+
 function stripAnsiEscapeCodes(value) {
   let output = "";
   for (let index = 0; index < value.length; index += 1) {
@@ -331,11 +342,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
   const digest = await sandboxImageKey(baseCommit);
   const image = `hypertest-agent-sandbox:${digest.slice(0, 16)}`;
   const targetPort = Number(targetUrl.port || (targetUrl.protocol === "https:" ? 443 : 80));
-  const sandboxUid = process.env.QREX_SANDBOX_UID;
-  const sandboxGid = process.env.QREX_SANDBOX_GID;
-  if ((sandboxUid || sandboxGid) && (!/^[1-9]\d*$/.test(sandboxUid || "") || !/^[1-9]\d*$/.test(sandboxGid || "")))
-    throw new Error("The sandbox user and group must both be positive numeric IDs.");
-  const sandboxIdentity = sandboxUid ? `uid=${sandboxUid},gid=${sandboxGid},mode=0700` : "";
+  const { userArgs, tmpfsIdentity } = sandboxUser();
   const artifactRoot = await mkdtemp(join(tmpdir(), "automation-agent-draft-run-"));
   await mkdir(join(artifactRoot, "tmp"));
   let networkCreated = false;
@@ -457,13 +464,13 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       "--read-only",
       "--cap-drop=ALL",
       "--security-opt=no-new-privileges",
-      ...(sandboxUid ? ["--user", `${sandboxUid}:${sandboxGid}`] : []),
+      ...userArgs,
       "--tmpfs",
-      `/tmp:rw,nosuid,nodev,size=512m${sandboxIdentity ? `,${sandboxIdentity}` : ""}`,
+      `/tmp:rw,nosuid,nodev,size=512m${tmpfsIdentity}`,
       "--mount",
       `type=bind,source=${normalizeDockerPath(join(artifactRoot, "draft"))},target=/snapshot,readonly`,
       "--tmpfs",
-      `/draft:rw,nosuid,nodev,size=1g${sandboxIdentity ? `,${sandboxIdentity}` : ""}`,
+      `/draft:rw,nosuid,nodev,size=1g${tmpfsIdentity}`,
       "--mount",
       `type=bind,source=${normalizeDockerPath(join(artifactRoot, "tmp"))},target=/run-data`,
       "--env",
@@ -602,6 +609,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
 /** Run fixed, credential-free checks against a private draft snapshot. */
 export async function checkIsolatedDraft({ workspace, baseCommit, ids, signal }) {
   await assertDependencyManifestsUnchanged(workspace, baseCommit);
+  const { userArgs, tmpfsIdentity } = sandboxUser();
   const digest = await sandboxImageKey(baseCommit);
   const image = `hypertest-agent-sandbox:${digest.slice(0, 16)}`;
   const snapshot = await mkdtemp(join(tmpdir(), "automation-agent-preflight-"));
@@ -623,10 +631,11 @@ export async function checkIsolatedDraft({ workspace, baseCommit, ids, signal })
         "--pids-limit=128",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
+        ...userArgs,
         "--tmpfs",
-        "/tmp:rw,nosuid,nodev,size=512m",
+        `/tmp:rw,nosuid,nodev,size=512m${tmpfsIdentity}`,
         "--tmpfs",
-        "/draft:rw,nosuid,nodev,size=1g",
+        `/draft:rw,nosuid,nodev,size=1g${tmpfsIdentity}`,
         "--mount",
         `type=bind,source=${normalizeDockerPath(snapshot)},target=/snapshot,readonly`,
         "--env",
