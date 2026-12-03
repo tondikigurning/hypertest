@@ -94,11 +94,15 @@ try {
     const instances = matches.flatMap((spec) => spec.tests.map(({ projectName }) => ({
       title: spec.title,
       project: projectName,
+      file: spec.file.replaceAll("\\", "/").split("/tests/bdd/features/").pop(),
+      line: spec.line,
     })));
     const wrongPath = matches.some((spec) => !("/" + spec.file.replaceAll("\\", "/")).endsWith(expectedPath));
     if (wrongPath || instances.length !== count || new Set(instances.map((instance) => instance.project)).size !== 1) {
       throw new Error("Collection mismatch for " + id + " at " + file + ":" + line +
-        ". Expected " + count + " instances in one project, found " + instances.length + ".");
+        ". Expected " + count + " instances in one project, found " + instances.length +
+        ". Collection details: " + JSON.stringify(instances.slice(0, 10)) +
+        (instances.length > 10 ? " (first 10 shown)" : ""));
     }
     console.log(JSON.stringify({ id, file, line, instances }));
   }
