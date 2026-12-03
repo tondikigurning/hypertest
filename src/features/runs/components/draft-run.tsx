@@ -6,7 +6,7 @@ import { readAgentVariables } from "../../agent/agent-variables";
 import { useWorkspaceUser } from "../../auth/auth-context";
 import { RunStatus } from "../../scenarios/components/run-status";
 import type { Scenario } from "../../scenarios/scenario";
-import { listDraftRuns, type SavedDraftRun } from "../draft-evidence-store";
+import { type DraftRunState, listDraftRuns, type SavedDraftRun } from "../draft-evidence-store";
 import { useDraftRuns } from "../use-draft-runs";
 import { useRunEnvironment } from "../use-run-environment";
 import { LiveRun } from "./live-run";
@@ -15,14 +15,14 @@ import { RunPanel } from "./run-panel";
 
 export function DraftRun({ scenario }: { scenario: Scenario }) {
   const user = useWorkspaceUser();
-  const { run, error, revision, start, cancel, discard } = useDraftRuns();
+  const { run, error, revision, start, discard } = useDraftRuns();
   const { config, environment, setVariablesOpen } = useRunEnvironment();
   const [saved, setSaved] = useState<Array<SavedDraftRun>>([]);
   const [actionError, setActionError] = useState("");
   const [starting, setStarting] = useState(false);
   const [showLive, setShowLive] = useState(false);
+  const [lastLiveRun, setLastLiveRun] = useState<DraftRunState | null>(null);
   const [confirmation, setConfirmation] = useState<"run" | "discard">();
-  const [reviewedData, setReviewedData] = useState(false);
   const [currentDigest, setCurrentDigest] = useState("");
   const [activeDraftId, setActiveDraftId] = useState(() => getActiveDraftId());
   const target = config?.environments.find((entry) => entry.id === environment)?.target;
@@ -30,8 +30,11 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
     reason.startsWith("The draft scenario cannot be matched to one unique scenario identity."),
   );
   useEffect(() => {
-    if (!run) setShowLive(false);
-  }, [run]);
+    if (showLive && run) setLastLiveRun(run);
+  }, [run, showLive]);
+  useEffect(() => {
+    if (!run && lastLiveRun && !lastLiveRun.done) setShowLive(false);
+  }, [run, lastLiveRun]);
   useEffect(() => {
     const update = () => setActiveDraftId(getActiveDraftId());
     window.addEventListener("automation-agent-draft-change", update);
@@ -100,6 +103,7 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
     if (!scenario.hasId || identityUnavailable || !target || starting || run) return;
     setStarting(true);
     setActionError("");
+    setLastLiveRun(null);
     try {
       await start(scenario.id, scenario.file, environment);
       setShowLive(true);
@@ -121,7 +125,6 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
               return;
             }
             setActionError("");
-            setReviewedData(false);
             setConfirmation("run");
           }}
         >
@@ -130,10 +133,10 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
             className="scenario-run-button"
             disabled={!activeDraftId || !scenario.hasId || identityUnavailable || !target || starting || Boolean(run)}
           >
-            {starting ? (
+            {starting || (run && !run.done && run.scenarioId === scenario.id) ? (
               <>
                 <Spinner variant="play" />
-                Starting...
+                {starting ? "Starting..." : "Running..."}
               </>
             ) : (
               <>
@@ -153,12 +156,16 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
         )}
         {run && (
           <p className="draft-run-progress" role="status">
-            {run.scenarioId === scenario.id
-              ? `Draft run: ${run.stage}`
-              : "Another draft run is in progress or awaiting saved evidence."}
-            {!run.done && (
-              <button type="button" onClick={() => void cancel().catch((cause) => setActionError(cause.message))}>
-                Stop
+            {run.done
+              ? error
+                ? "Draft run finished."
+                : "Saving draft results."
+              : run.scenarioId === scenario.id
+                ? "Draft run in progress."
+                : "Another draft run is in progress."}
+            {run.scenarioId === scenario.id && (
+              <button type="button" className="run-error-action" onClick={() => setShowLive(true)}>
+                View run
               </button>
             )}
           </p>
@@ -177,7 +184,7 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
           </p>
         )}
         {run?.done && error && (
-          <button type="button" onClick={() => setConfirmation("discard")}>
+          <button type="button" className="draft-discard-button" onClick={() => setConfirmation("discard")}>
             Discard temporary evidence
           </button>
         )}
@@ -185,7 +192,7 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
           <section className="draft-run-results">
             <h3>Draft results</h3>
             <p className="draft-run-results-note">Saved in this browser; official results are unchanged.</p>
-            {saved.map((item) => (
+            {saved.slice(0, 1).map((item) => (
               <article className="draft-run-result" key={item.id}>
                 <div className="draft-run-result-top">
                   <RunStatus status={item.status} />
@@ -218,10 +225,48 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
                 )}
               </article>
             ))}
+            {saved.length > 1 && (
+              <details className="draft-run-history">
+                <summary>Earlier runs ({saved.length - 1})</summary>
+                {saved.slice(1).map((item) => (
+                  <article className="draft-run-result" key={item.id}>
+                    <div className="draft-run-result-top">
+                      <RunStatus status={item.status} />
+                      <time dateTime={item.savedAt}>{new Date(item.savedAt).toLocaleString()}</time>
+                    </div>
+                    <p>
+                      {item.target}
+                      {currentDigest && item.digest !== currentDigest && " · Earlier draft version"}
+                    </p>
+                    {item.error && <p>{item.error}</p>}
+                    {item.evidence.length > 0 && (
+                      <ul>
+                        {links
+                          .filter((link) => link.key.startsWith(`${item.id}:`))
+                          .map((link) => (
+                            <li key={link.key}>
+                              <a href={link.url} target="_blank" rel="noreferrer">
+                                {link.title} ·{" "}
+                                {link.type.startsWith("video/")
+                                  ? "Video"
+                                  : link.type.startsWith("image/")
+                                    ? "Screenshot"
+                                    : "Evidence"}
+                              </a>
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </article>
+                ))}
+              </details>
+            )}
           </section>
         )}
       </RunPanel>
-      {showLive && run && <LiveRun run={run} draft onClose={() => setShowLive(false)} />}
+      {showLive && (run || lastLiveRun) && (
+        <LiveRun run={(run || lastLiveRun) as DraftRunState} draft onClose={() => setShowLive(false)} />
+      )}
       {confirmation && (
         <Modal
           className="group-run-dialog draft-confirm-dialog"
@@ -239,33 +284,18 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
           />
           {confirmation === "run" && (
             <div className="draft-confirm-details">
-              <dl>
-                <div>
-                  <dt>Scenario</dt>
-                  <dd>{scenario.id}</dd>
-                </div>
-                <div>
-                  <dt>Environment</dt>
-                  <dd>
-                    {environment} <span>{target}</span>
-                  </dd>
-                </div>
-              </dl>
               <p>
-                This run can change data in the selected environment. Its results are saved separately from official
-                results.
+                <strong>
+                  {scenario.id} · {environment}
+                </strong>
+                <br />
+                {target}
               </p>
-              <label className="draft-confirm-consent">
-                <input
-                  type="checkbox"
-                  checked={reviewedData}
-                  onChange={(event) => setReviewedData(event.target.checked)}
-                />
-                <span>
-                  I reviewed the scenario, setup and implementation. It uses E2E-owned data, creating it when needed and
-                  skipping if suitable data is unavailable.
-                </span>
-              </label>
+              <p>
+                This run can change data. Confirm that you reviewed the scenario, setup and implementation, and that it
+                uses E2E-owned data, creates it when needed, and skips when suitable data is unavailable.
+              </p>
+              <p>Results are saved in this browser separately from official results.</p>
             </div>
           )}
           <div className="draft-run-confirm-actions">
@@ -274,7 +304,6 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
             </button>
             <button
               type="button"
-              disabled={confirmation === "run" && !reviewedData}
               onClick={() => {
                 const action = confirmation;
                 setConfirmation(undefined);
@@ -282,7 +311,7 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
                 else void discard().catch((cause) => setActionError(cause.message));
               }}
             >
-              {confirmation === "run" ? "Run scenario" : "Discard evidence"}
+              {confirmation === "run" ? "Confirm and run" : "Discard evidence"}
             </button>
           </div>
         </Modal>

@@ -51,20 +51,24 @@ export function ScenarioDetails({
               <dt>Method</dt>
               <dd>{scenario.method || "—"}</dd>
             </div>
-            <div>
-              <dt>Status</dt>
-              <dd>
-                <RunStatus status={status} />
-              </dd>
-            </div>
-            <div>
-              <dt>Last run</dt>
-              <dd>{scenario.lastRun || "—"}</dd>
-            </div>
-            <div>
-              <dt>Duration</dt>
-              <dd>{scenario.duration || "—"}</dd>
-            </div>
+            {!scenario.draft && (
+              <>
+                <div>
+                  <dt>Status</dt>
+                  <dd>
+                    <RunStatus status={status} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Last run</dt>
+                  <dd>{scenario.lastRun || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Duration</dt>
+                  <dd>{scenario.duration || "—"}</dd>
+                </div>
+              </>
+            )}
           </dl>
           {scenario.examples && scenario.examples.length > 1 && (
             <details>
@@ -123,9 +127,6 @@ export function ScenarioDetails({
           <ScenarioSteps background={scenario.background} steps={scenario.steps} />
           {scenario.draft && scenario.draft !== "deleted" ? (
             <>
-              {scenario.availabilityReasons.length > 0 && (
-                <ExecutionState>Draft preview: {scenario.availabilityReasons.join(" ")}</ExecutionState>
-              )}
               <ScenarioDetailsDivider />
               <DraftRun key={scenario.key} scenario={scenario} />
             </>
