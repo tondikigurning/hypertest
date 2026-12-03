@@ -8,7 +8,12 @@ import { createResultJournal, pendingDirectory } from "../results/result-journal
 import { mergeRunResults } from "./merge-run-results.mjs";
 import { createRunEventReader } from "./run-event-reader.mjs";
 import { createRunProgress } from "./run-progress.mjs";
-import { featureFilePatterns, missingSelectedIds, selectionPattern } from "./run-selection.mjs";
+import {
+  featureFilePatterns,
+  missingSelectedIds,
+  selectedIdsInMultipleProjects,
+  selectionPattern,
+} from "./run-selection.mjs";
 import { runnerFingerprint } from "./runner-fingerprint.mjs";
 
 const e2eWorkspace = resolve(import.meta.dirname, "../../../e2e");
@@ -265,6 +270,11 @@ export function createLocalRunService({
       const missing = missingSelectedIds(run.scenarioIds, suites);
       if (missing.length) {
         run.error = `Not registered in Playwright or no executable examples: ${missing.join(", ")}. No scenarios were run.`;
+        return;
+      }
+      const repeated = selectedIdsInMultipleProjects(run.scenarioIds, suites);
+      if (repeated.length) {
+        run.error = `Collected in multiple Playwright projects: ${repeated.join(", ")}. No scenarios were run.`;
         return;
       }
       if (run.cancelRequested) return;

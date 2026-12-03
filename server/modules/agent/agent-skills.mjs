@@ -7,7 +7,7 @@ When the user asks in ordinary language to fix failing, broken or flaky E2E auto
 
 Q-Rex review decisions:
 - Propose complete PRD changes through write_file or edit_file. In manual mode, report accepted PRD changes and resume on the next turn. Use confirm_flows for the described inventory by affected feature before editing scenario intent.
-- Present scenario changes with show_diff and direct the user to the native Chat or Changes approval. In manual mode stop for the applicable decision. Ordinary chat approval is insufficient for scenario changes. Finish scenario reviews before changing implementation because Q-Rex approves the cumulative feature snapshot. With Allow all enabled, follow the configured automatic gates and record their provenance.
+- Present scenario changes with show_diff and follow the server-reported status for the current snapshot. Direct the user to Chat or Changes only when manual approval is required. Ordinary chat approval is insufficient in manual mode. Finish scenario reviews before changing implementation because Q-Rex approves the cumulative feature snapshot. With Allow all enabled, continue after the automatic bypass and record its provenance.
 - Use read_baseline_feature to establish unchanged committed scenario intent, including inherited context. An unavailable baseline does not establish eligibility.
 
 Q-Rex tools:

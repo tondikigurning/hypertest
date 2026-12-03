@@ -906,6 +906,17 @@ export function createSession({
       throw new Error("The workspace branch changed outside the review flow. Inspect the worktree before continuing.");
   }
 
+  function scenarioReviewStatus(changes) {
+    if (!changes.scenarioDigest) return "No changed feature snapshot requires scenario review.";
+    const snapshot = `Scenario snapshot ${changes.scenarioDigest}.`;
+    if (changes.scenarioDigest === approvedScenarioDigest) return `${snapshot} Manually approved in Chat or Changes.`;
+    if (allowAll)
+      return `${snapshot} Allow all is active. The scenario gate is bypassed automatically for this session.`;
+    if (changes.hasImplementation)
+      return `${snapshot} Manual approval requires a scenario-only draft. Preserve implementation changes and follow the recovery steps in Changes.`;
+    return `${snapshot} Manual approval is pending in Chat or Changes.`;
+  }
+
   async function approveScenarios(digest) {
     if (!workspace || busy || committing || draftStarting || draftRunner)
       throw new Error("The workspace is unavailable or busy.");
@@ -1549,7 +1560,7 @@ export function createSession({
         context +=
           "\nBefore asking product-context questions, search database PRDs for the current module and menu and read the matching virtual docs/prd/<module>/<menu>.md identifier. Reuse its answered context. Treat validated items according to their recorded review method; keep unvalidated observed items and assumptions visibly unconfirmed. Ask only for context the PRD and conversation do not answer.";
       context +=
-        "\nBefore changing scenario intent, use confirm_flows to present the discovered flow list, the feature path, and its matching PRD. Wait for explicit flow confirmation. Flow confirmation is separate from scenario review and live-data permission; include every affected existing and new flow ID.";
+        "\nBefore changing scenario intent, use confirm_flows for the discovered flow list, exact feature path, and owning PRD. Follow the configured approval mode. Include all affected existing and new flow IDs.";
       const currentScenarios = await scenarioChanges(workspace, baseCommit);
       const hasApprovedScenarios =
         currentScenarios.scenarioDigest && currentScenarios.scenarioDigest === approvedScenarioDigest;
@@ -1601,7 +1612,12 @@ export function createSession({
         requestUserInput,
         requestApproval,
         runBrowserCommand: (args) => runBrowserCommand(workspace, explorationBrowser, args),
-        getDiff: async () => ({ patch: await workspaceDiff(workspace, baseCommit) }),
+        getDiff: async () => {
+          const patch = await workspaceDiff(workspace, baseCommit);
+          const changes = await scenarioChanges(workspace, baseCommit);
+          const { hasImplementation } = await scenarioChanges(workspace);
+          return { patch, review: scenarioReviewStatus({ ...changes, hasImplementation }) };
+        },
         readBaselineFeature: async (path) => {
           await verifyHead();
           try {
@@ -1700,18 +1716,17 @@ export function createSession({
           }
           if (!allowAll)
             await authorizeScenarioImplementationWrite(workspace, baseCommit, path, approvedScenarioDigest);
-          if (!allowAll)
-            await authorizeFlowWrite({
-              workspace,
-              path,
-              content,
-              confirmations: confirmedFlows,
-              safePath: safeWorkspacePath,
-              readPrd: (value) => {
-                if (!prdStore) throw new Error("PRD database store is unavailable.");
-                return prdStore.read(value);
-              },
-            });
+          await authorizeFlowWrite({
+            workspace,
+            path,
+            content,
+            confirmations: confirmedFlows,
+            safePath: safeWorkspacePath,
+            readPrd: (value) => {
+              if (!prdStore) throw new Error("PRD database store is unavailable.");
+              return prdStore.read(value);
+            },
+          });
         },
         onFileWritten: async (path, content) => {
           const feature = featureReviewPath(path);
@@ -1728,7 +1743,11 @@ export function createSession({
           const result = await checkIsolatedDraft({ workspace, baseCommit, ids, signal });
           if ((await workspaceDiff(workspace, baseCommit)) !== patch)
             throw new Error("Draft source changed during preflight. Check the current snapshot.");
-          return { sourceDigest: contentDigest(patch), result: redactAgentText(result, secrets) };
+          return {
+            sourceDigest: contentDigest(patch),
+            passed: result.passed,
+            output: redactAgentText(result.output, secrets),
+          };
         },
         runDraftScenario: async (input, signal) => {
           if (activeSkill !== "write-e2e-code")
@@ -1780,9 +1799,7 @@ export function createSession({
           "During longer work, provide brief, useful progress updates at meaningful milestones: what you learned, what you are doing next, and any actual blocker. Continue the task after an update. Do not imply a tool action succeeded before its result is available, and do not repeat tool logs as commentary.",
           "Keep passwords, API keys and tokens out of chat, files, output and logs. Variables are provided outside chat. Browser access is restricted to the selected environment; live interactions require separate scoped data-safety approval with explicit data ownership. After activating write-e2e-code, an approved and implemented uniquely identified draft scenario may be run only through run_draft_scenario, which requires E2E-owned data, separate explicit data-safety approval and the isolated runner. Draft results are temporary and separate from official explorer results. Scenario panel approval is separate from PRD, flow and data-safety approval.",
           "Read the database PRD for matching product context before asking questions. Preserve validated requirements and clearly identify unconfirmed observations and assumptions.",
-          hasApprovedScenarios
-            ? "The initial scenario snapshot was approved in Changes. Writes and runs revalidate its current digest."
-            : "Scenario intent changes must be approved using the control in Chat or Changes before implementation or execution. Existing implemented scenarios may be technically repaired without changing intent.",
+          "Use show_diff for current scenario review status after a feature edit or when recovering a handoff. Server review state takes precedence over historical chat and handoff notes.",
           syncConflicts.length
             ? `Resolve these untrusted conflict paths in this workspace only and preserve both intents: ${JSON.stringify(syncConflicts)}. Do not commit; the user must review and synchronize again.`
             : "",

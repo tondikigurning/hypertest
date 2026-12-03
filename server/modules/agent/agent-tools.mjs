@@ -384,9 +384,10 @@ export function createAgentTools({
       execute: async () => {
         const result = await getDiff();
         const patch = redact(result.patch, variables);
+        const review = result.review ? `${result.review}\n\n` : "";
         if (patch.length > 48000)
-          return `${patch.slice(0, 48000)}\n[Diff truncated; inspect the complete Changes panel before review.]`;
-        return patch || "There are no workspace changes to display.";
+          return `${review}${patch.slice(0, 48000)}\n[Diff truncated; inspect the complete Changes panel before review.]`;
+        return review + (patch || "There are no workspace changes to display.");
       },
     }),
     ask_user: tool({

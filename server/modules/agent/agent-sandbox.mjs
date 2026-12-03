@@ -11,10 +11,9 @@ import { draftArtifactPath } from "./draft-artifacts.mjs";
 const execFileAsync = promisify(execFile);
 const root = resolve(import.meta.dirname, "../../../");
 const agentWorkspaces = join(root, ".cache", "automation-agent", "workspaces");
-const dockerfile = join(root, "server/modules/agent/agent-sandbox.Dockerfile");
+const dockerfilePath = "server/modules/agent/agent-sandbox.Dockerfile";
 const sandboxSources = [
-  ["e2e/scripts/preflight.mjs", join(root, "e2e/scripts/preflight.mjs")],
-  ["server/modules/agent/agent-sandbox.Dockerfile", dockerfile],
+  [dockerfilePath, join(root, dockerfilePath)],
   ["e2e/scripts/preflight.mjs", join(root, "e2e/scripts/preflight.mjs")],
   ["server/modules/agent/agent-sandbox-runner.mjs", join(root, "server/modules/agent/agent-sandbox-runner.mjs")],
   ["server/modules/agent/agent-egress-proxy.mjs", join(root, "server/modules/agent/agent-egress-proxy.mjs")],
@@ -86,6 +85,7 @@ async function buildSandboxImage(baseCommit, image, signal) {
   const verifiedRelative = relative(resolve(tmpdir()), resolve(tempRoot));
   const safeToRemove = Boolean(verifiedRelative && !verifiedRelative.startsWith("..") && !isAbsolute(verifiedRelative));
   if (!safeToRemove) throw new Error("The temporary sandbox build context is outside the system temp directory.");
+  let phase = "preparing the build context";
   try {
     await mkdir(context);
     await execFileAsync("git", ["archive", "--format=tar", "--output", archive, baseCommit], {
@@ -107,11 +107,8 @@ async function buildSandboxImage(baseCommit, image, signal) {
       await copyFile(sourcePath, destination);
     }
     await writeFile(join(context, ".dockerignore"), dockerIgnore, { encoding: "utf8", mode: 0o600 });
-    await docker(
-      ["build", "--file", join(context, ...sandboxSources[0][0].split("/")), "--tag", image, context],
-      maxBuildMs,
-      signal,
-    );
+    phase = "building the Docker image";
+    await docker(["build", "--file", join(context, dockerfilePath), "--tag", image, context], maxBuildMs, signal);
   } catch (cause) {
     if (signal?.aborted) throw new Error("The isolated draft run was cancelled.", { cause });
     if (
@@ -119,10 +116,20 @@ async function buildSandboxImage(baseCommit, image, signal) {
       (cause.message.startsWith("Docker is unavailable") || cause.message.startsWith("Docker did not respond"))
     )
       throw cause;
-    throw new Error(
-      "Could not build the isolated sandbox image. Check Docker Desktop, network access and available disk space, then retry.",
-      { cause },
-    );
+    const processError = cause.cause ?? cause;
+    const stderr = processError.stderr || "";
+    const detail = /dockerfile parse error|failed to read dockerfile/i.test(stderr)
+      ? "Docker could not read or parse the sandbox Dockerfile."
+      : /no space left on device/i.test(stderr)
+        ? "Docker reported insufficient disk space."
+        : /exec format error/i.test(stderr)
+          ? "The Docker engine could not execute the image binaries. Check platform compatibility and emulation."
+          : /cannot connect to the docker daemon|error during connect/i.test(stderr)
+            ? "The Docker daemon is unreachable."
+            : processError.killed
+              ? "The operation timed out."
+              : "Inspect the private host diagnostics before retrying.";
+    throw new Error(`Could not build the isolated sandbox image while ${phase}. ${detail}`, { cause });
   } finally {
     if (safeToRemove) await rm(tempRoot, { recursive: true, force: true });
   }
@@ -559,6 +566,7 @@ export async function checkIsolatedDraft({ workspace, baseCommit, ids, signal })
   const container = `automation-agent-preflight-${randomUUID()}`;
   try {
     await createSandboxWorkspaceSnapshot(workspace, snapshot);
+    await docker(["info", "--format", "{{.ServerVersion}}"], 15000, signal);
     await docker(["image", "inspect", image], 30000, signal).catch(() => buildSandboxImage(baseCommit, image, signal));
     const result = await docker(
       [
@@ -590,7 +598,7 @@ export async function checkIsolatedDraft({ workspace, baseCommit, ids, signal })
       120000,
       signal,
     );
-    return result.stdout.slice(-6000);
+    return JSON.parse(result.stdout);
   } finally {
     await docker(["rm", "--force", container], 10000).catch(() => {});
     await rm(snapshot, { recursive: true, force: true });

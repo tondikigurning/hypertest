@@ -4,7 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { automationCatalog, scenarioCatalog } from "../catalog/scenario-catalog.mjs";
-import { featureFilePatterns, resolveSelection } from "./run-selection.mjs";
+import { featureFilePatterns, resolveSelection, selectedIdsInMultipleProjects } from "./run-selection.mjs";
+
+test("detects a scenario collected in multiple projects while allowing examples in one project", () => {
+  const id = "TEN_ORG_ENT_E2E_004";
+  const examples = {
+    tags: [`@${id}`],
+    tests: [{ projectName: "bdd-chromium-org" }, { projectName: "bdd-chromium-org" }],
+  };
+  assert.deepEqual(selectedIdsInMultipleProjects([id], [{ specs: [examples] }]), []);
+  const duplicate = { tags: [id], tests: [{ projectName: "bdd-chromium-authenticated" }] };
+  assert.deepEqual(selectedIdsInMultipleProjects([id], [{ suites: [{ specs: [examples, duplicate] }] }]), [id]);
+});
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "automation-groups-"));

@@ -58,6 +58,8 @@ Use offline preflight to check bindings, E2E types and exact collection. Inspect
 
 When live execution is authorized and available, continue from the early run through diagnosis, repair and full verification in the same session. After a failure, use [diagnosis before retrying](../write-e2e-scenarios/references/reliable-e2e.md#diagnose-before-retrying) to fix the earliest shared cause. Rerun a representative before spending time on dependent failures. Once the shared paths pass, verify every required eligible instance and affected shared caller against the final implementation. If authorization, data or runner access blocks any part, retain its exact scope, reason and next action.
 
+If preflight fails before checking source, continue eligible source repairs within the current review state. Use a new diagnostic or repair before retrying the same failed stage. If the host still cannot check, complete the external handoff so a terminal can run its own preflight against the matching complete patch. Terminal execution needs its own applicable review record and data-safety decisions.
+
 ## 5. Save evidence and report
 
 Update affected exploration evidence/handoffs and the continuation entry in place, preserving original dates, stable IDs and unrelated work. Reference contracts/evidence rather than copying logs or features; `.flows.md` keeps inventory and PRD/actual gaps only.

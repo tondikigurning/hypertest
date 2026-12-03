@@ -158,6 +158,7 @@ Playwright instances without logging in, executing scenarios, syncing the catalo
 Omit IDs to check all registered features. When IDs are provided, preflight requires one source scenario
 per ID and checks that Playwright collected the expected number of Gherkin instances from its feature.
 The summary includes the feature line and collected project. Compare it with the reviewed scope before execution.
+With exact IDs, preflight uses the same feature selection and project routing as the runner. An Organization Management feature belongs to the dedicated organization project. Collection in multiple projects blocks execution.
 Run preflight on the first runnable selection and again on the final scope when relevant inputs or the selection change.
 
 For the terminal Survey Template Manager pilot, set `E2E_SURVEY_REPORT_TEMPLATE_NAME` in

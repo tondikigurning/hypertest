@@ -81,6 +81,8 @@ A pending request, hash or artifact is not acceptance. Recover a missing decisio
 
 Q-Rex's explicitly enabled **Allow all agent approvals** automatically accepts PRD/flow/live-browser requests and bypasses scenario gates. Continue without manual-only stops, labeling decisions automatic. A general request to proceed does not enable it. Questions, explicit publication, identity, workspace/origin and data-safety scope still apply. Record the mode actually used, including changes while a request is pending.
 
+For Q-Rex scenario eligibility, read the current snapshot status from `show_diff` when the handoff is unclear or the mode may have changed. A missing manual approval in the handoff is expected during automatic bypass. If the mode has reset, use the current manual gate and preserve any existing implementation when scenario-only review is needed. Terminal review uses explicit decisions tied to the matching bytes.
+
 Accepted requirements retain provenance and `review_method: manual` or `automatic`. Q-Rex uses `reviewed_by: Local preview user` or `Q-Rex automatic approval`; terminals record an established identity without inventing one. `[validated]` means accepted through the applicable gate; unresolved/untagged or legacy `[needs-review]` items remain unvalidated. Preserve old IDs and historical metadata, including unknown methods; automatic acceptance is not human confirmation.
 
 ## Turns, batches and completion

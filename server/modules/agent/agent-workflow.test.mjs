@@ -339,9 +339,11 @@ test("baseline feature reader compares the immutable base with the draft and rej
   assert.match(transcript, /baseline feature is unavailable/);
 });
 
-test("show_diff identifies an incomplete patch", async () => {
-  const agentTools = createAgentTools({ getDiff: async () => ({ patch: "x".repeat(48001) }) });
+test("show_diff preserves current review status when the patch is truncated", async () => {
+  const review = "Allow all is active. The scenario gate is bypassed automatically for this session.";
+  const agentTools = createAgentTools({ getDiff: async () => ({ patch: "x".repeat(48001), review }) });
   const result = await agentTools.show_diff.execute({});
+  assert.ok(result.startsWith(review));
   assert.match(result, /Diff truncated; inspect the complete Changes panel/);
 });
 
@@ -680,6 +682,7 @@ test("allow all resolves pending review and permits subsequent flow and implemen
     { tool: "use_skill", input: { skill: "write-prd" } },
     { tool: "write_file", input: { path: prdPath, content: prd } },
     { tool: "use_skill", input: { skill: "write-e2e-scenarios" } },
+    { tool: "write_file", input: { path: featurePath, content: feature } },
     { tool: "confirm_flows", input: { featurePath, prdPath, flows: [{ id: "LIST", description: "List orders" }] } },
     { tool: "write_file", input: { path: featurePath, content: feature } },
     { tool: "use_skill", input: { skill: "write-e2e-code" } },
@@ -687,7 +690,7 @@ test("allow all resolves pending review and permits subsequent flow and implemen
     { text: "Finished." },
   ];
   let runs = 0;
-  const { session, workspace } = await workflow(t, responses, {
+  const { session, workspace, requests } = await workflow(t, responses, {
     startIsolatedDraftRun: async () => {
       runs++;
       return {
@@ -712,6 +715,7 @@ test("allow all resolves pending review and permits subsequent flow and implemen
   await waitFor(session, (state) => !state.busy);
   assert.equal(session.snapshot().allowAll, true);
   assert.equal(await readFile(join(workspace, implementation), "utf8"), "// implementation\n");
+  assert.match(JSON.stringify(requests.at(-1)), /Confirm the affected flow list/);
   assert.equal(runs, 0);
   assert.equal((await session.diff()).scenarioApproved, false);
   await session.discardDraftRun();

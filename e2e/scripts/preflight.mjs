@@ -48,7 +48,9 @@ const env = {
   BDD_PREFLIGHT_DIR: output,
   SELECTED_ENV: "preflight",
   OUTPUT_DIR: join(output, "results"),
-  BDD_FEATURES: "",
+  BDD_FEATURES: expected.length
+    ? JSON.stringify([...new Set(expected.map(({ file }) => `tests/bdd/features/${file}`))])
+    : "",
   EVENTS_FILE: "",
   STORAGE_STATE: "",
   SETUP_AUTH_FILE: "",
