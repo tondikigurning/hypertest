@@ -56,6 +56,41 @@ function normalizeDockerPath(path) {
   return path.replaceAll("\\", "/");
 }
 
+function stripAnsiEscapeCodes(value) {
+  let output = "";
+  for (let index = 0; index < value.length; index += 1) {
+    if (value.charCodeAt(index) !== 27 || value[index + 1] !== "[") {
+      output += value[index];
+      continue;
+    }
+    index += 2;
+    while (index < value.length && !(value.charCodeAt(index) >= 0x40 && value.charCodeAt(index) <= 0x7e)) index += 1;
+  }
+  return output;
+}
+
+function dockerDiagnostic(cause) {
+  const output = stripAnsiEscapeCodes(String(cause.stderr || cause.stdout || ""))
+    .replaceAll(/https?:\/\/[^\s"'<>]+/g, (value) => {
+      try {
+        const url = new URL(value);
+        return `${url.protocol}//${url.host}${url.pathname}`;
+      } catch {
+        return "[redacted URL]";
+      }
+    })
+    .trim();
+  const tail = output.slice(-1800);
+  const status = Number.isInteger(cause.code)
+    ? `exit code ${cause.code}`
+    : cause.signal
+      ? `signal ${cause.signal}`
+      : cause.killed
+        ? "timed out"
+        : "process error";
+  return { status, tail };
+}
+
 async function docker(args, timeout = 30000, signal) {
   if (signal?.aborted) throw new Error("The isolated draft run was cancelled.");
   try {
@@ -67,12 +102,17 @@ async function docker(args, timeout = 30000, signal) {
       maxBuffer: 8 * 1024 * 1024,
     });
   } catch (cause) {
-    throw new Error(
-      args[0] === "info"
-        ? cause.killed
+    if (args[0] === "info")
+      throw new Error(
+        cause.killed
           ? "Docker did not respond in time. Check Docker Desktop and its Linux container engine, then retry."
-          : "Docker is unavailable. Start Docker Desktop with Linux containers, then retry."
-        : "The Docker sandbox command failed. Check container resources and registry access.",
+          : "Docker is unavailable. Start Docker Desktop with Linux containers, then retry.",
+        { cause },
+      );
+    const { status, tail } = dockerDiagnostic(cause);
+    const operation = args.slice(0, 2).join(" ");
+    throw new Error(
+      `Docker ${operation} failed (${status}).${tail ? ` Recent Docker output: ${tail}` : " Docker returned no diagnostic output."}`,
       { cause },
     );
   }
@@ -128,8 +168,10 @@ async function buildSandboxImage(baseCommit, image, signal) {
             ? "The Docker daemon is unreachable."
             : processError.killed
               ? "The operation timed out."
-              : "Inspect the private host diagnostics before retrying.";
-    throw new Error(`Could not build the isolated sandbox image while ${phase}. ${detail}`, { cause });
+              : "Docker reported a build failure.";
+    const { status, tail } = dockerDiagnostic(processError);
+    const diagnostic = tail ? ` Docker build details (${status}): ${tail}` : "";
+    throw new Error(`Could not build the isolated sandbox image while ${phase}. ${detail}${diagnostic}`, { cause });
   } finally {
     if (safeToRemove) await rm(tempRoot, { recursive: true, force: true });
   }
