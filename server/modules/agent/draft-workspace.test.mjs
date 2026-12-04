@@ -71,6 +71,49 @@ test("workspace startup uses the cached target when origin is unreachable", asyn
   assert.equal(await readFile(join(result.workspace, "exploration.md"), "utf8"), "Existing exploration evidence\n");
 });
 
+test("refreshing an agent turn preserves a workspace with an unfinished merge", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "qrex-merge-turn-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const moduleDir = join(root, "server/modules/agent");
+  await mkdir(moduleDir, { recursive: true });
+  await copyFile(new URL("./draft-workspace.mjs", import.meta.url), join(moduleDir, "draft-workspace.mjs"));
+  const cwd = { cwd: root };
+  const identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"];
+  await git("git", ["init", "--quiet", "-b", "main"], cwd);
+  await writeFile(join(root, "preflight.mjs"), "base\n");
+  await git("git", ["add", "preflight.mjs"], cwd);
+  await git("git", [...identity, "commit", "-qm", "base"], cwd);
+  const base = (await git("git", ["rev-parse", "HEAD"], cwd)).stdout.trim();
+  await git("git", ["branch", "development", base], cwd);
+
+  const { createDraftWorkspace, refreshDraftForTurn } = await import(
+    pathToFileURL(join(moduleDir, "draft-workspace.mjs")).href
+  );
+  const result = await createDraftWorkspace({
+    userId: randomUUID(),
+    draftId: randomUUID(),
+    branch: "draft/local/merge-test-12345678",
+    targetBranch: "development",
+  });
+  const draftCwd = { cwd: result.workspace };
+  await git("git", ["switch", "-c", "draft/local/merge-test-12345678"], draftCwd);
+  await writeFile(join(result.workspace, "preflight.mjs"), "draft version\n");
+  await git("git", ["add", "preflight.mjs"], draftCwd);
+  await git("git", [...identity, "commit", "-qm", "draft change"], draftCwd);
+
+  await git("git", ["switch", "development"], cwd);
+  await writeFile(join(root, "preflight.mjs"), "target version\n");
+  await git("git", ["add", "preflight.mjs"], cwd);
+  await git("git", [...identity, "commit", "-qm", "target change"], cwd);
+  const targetHead = (await git("git", ["rev-parse", "HEAD"], cwd)).stdout.trim();
+  await assert.rejects(git("git", ["merge", targetHead], draftCwd));
+
+  const refreshed = await refreshDraftForTurn(result);
+  assert.equal(refreshed.sourceChanged, true);
+  assert.equal(refreshed.baseCommit, base);
+  assert.match((await git("git", ["status", "--porcelain"], draftCwd)).stdout, /UU preflight\.mjs/);
+});
+
 test("authenticated synchronization uses the fetched remote target instead of a stale local branch", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "qrex-user-fetch-"));
   t.after(() => rm(root, { recursive: true, force: true }));

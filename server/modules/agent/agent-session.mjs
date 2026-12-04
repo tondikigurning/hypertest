@@ -1260,7 +1260,9 @@ export function createSession({
         await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: workspace, timeout: 30000 })
       ).stdout.trim();
       syncConflicts = mergeState.conflicts;
-      if (mergeState.status !== "current" || mergeState.baseCommit !== baseCommit) approvedScenarioDigest = undefined;
+      const currentScenarioDigest = (await scenarioChanges(workspace, baseCommit)).scenarioDigest;
+      if (approvedScenarioDigest && currentScenarioDigest !== approvedScenarioDigest)
+        approvedScenarioDigest = undefined;
       if (mergeState.status === "conflicts") {
         save();
         return mergeState;
@@ -1289,7 +1291,9 @@ export function createSession({
         await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: workspace, timeout: 30000 })
       ).stdout.trim();
       syncConflicts = result.conflicts;
-      if (result.status !== "current" || previousBaseCommit !== baseCommit) approvedScenarioDigest = undefined;
+      const currentScenarioDigest = (await scenarioChanges(workspace, baseCommit)).scenarioDigest;
+      if (approvedScenarioDigest && currentScenarioDigest !== approvedScenarioDigest)
+        approvedScenarioDigest = undefined;
       save();
     } finally {
       committing = false;
@@ -1569,7 +1573,13 @@ export function createSession({
       const currentScenarios = await scenarioChanges(workspace, baseCommit);
       const hasApprovedScenarios =
         currentScenarios.scenarioDigest && currentScenarios.scenarioDigest === approvedScenarioDigest;
-      if (!allowAll && skill === "write-e2e-code" && currentScenarios.scenarioDigest && !hasApprovedScenarios)
+      if (
+        !allowAll &&
+        !syncConflicts.length &&
+        skill === "write-e2e-code" &&
+        currentScenarios.scenarioDigest &&
+        !hasApprovedScenarios
+      )
         throw new Error("Review and approve the scenario changes before implementing them.");
       const controller = new AbortController();
       turnController = controller;
@@ -1650,7 +1660,7 @@ export function createSession({
             throw new Error(
               "The PRD review is complete. Report the result and stop; resume the next workflow on a subsequent turn.",
             );
-          if (name === "write-e2e-code") {
+          if (name === "write-e2e-code" && !syncConflicts.length) {
             const changes = await scenarioChanges(workspace, baseCommit);
             if (!allowAll && changes.scenarioDigest && changes.scenarioDigest !== approvedScenarioDigest)
               throw new Error(
@@ -1734,6 +1744,19 @@ export function createSession({
           });
         },
         onFileWritten: async (path, content) => {
+          const normalizedPath = path.replaceAll("\\", "/");
+          if (syncConflicts.includes(normalizedPath)) {
+            if (/^(?:<<<<<<<|=======|>>>>>>>)(?: |$)/m.test(content))
+              throw new Error(`Conflict markers remain in ${normalizedPath}. Resolve both sides before synchronizing.`);
+            await execFileAsync("git", ["add", "--", normalizedPath], { cwd: workspace, timeout: 30000 });
+            syncConflicts = syncConflicts.filter((conflict) => conflict !== normalizedPath);
+            messages.push({
+              id: randomUUID(),
+              role: "assistant",
+              text: `Resolved and staged ${normalizedPath}. Review the result, then synchronize again.`,
+            });
+            save();
+          }
           const feature = featureReviewPath(path);
           const approval = feature && confirmedFlows[flowReviewKey(feature)];
           if (approval) {
