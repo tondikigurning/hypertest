@@ -24,7 +24,7 @@ test("GitHub OAuth binds PKCE and validates the provider identity", async () => 
   });
   const start = oauth.start();
   assert.equal(new URL(start.url).searchParams.get("state"), start.state);
-  assert.equal(new URL(start.url).searchParams.get("scope"), "offline_access");
+  assert.equal(new URL(start.url).searchParams.get("scope"), "offline_access repo");
   assert.equal(new URL(start.url).searchParams.get("code_challenge_method"), "S256");
   const identity = await oauth.exchange("code", start.verifier);
   assert.equal(identity.githubId, "123");

@@ -41,7 +41,7 @@ export function createGithubOAuth({ clientId, clientSecret, callbackUrl, request
       const url = new URL("https://github.com/login/oauth/authorize");
       url.search = new URLSearchParams({
         client_id: clientId,
-        scope: "offline_access",
+        scope: "offline_access repo",
         redirect_uri: callback.href,
         state,
         code_challenge: challenge,
