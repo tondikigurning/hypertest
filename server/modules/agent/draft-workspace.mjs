@@ -9,14 +9,43 @@ const repoRoot = resolve(import.meta.dirname, "../../../");
 const workspacesRoot = join(repoRoot, ".cache/automation-agent/workspaces");
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-async function git(args, cwd = repoRoot) {
+async function git(args, cwd = repoRoot, env = process.env) {
   return execute("git", args, {
     cwd,
     timeout: 120000,
     maxBuffer: 1024 * 1024,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    env: { ...env, GIT_TERMINAL_PROMPT: "0" },
     windowsHide: true,
   });
+}
+
+export function githubCommitEnvironment(principal) {
+  const { role, displayName: login, githubId } = principal || {};
+  if (role !== "engineer" || !/^[1-9][0-9]*$/.test(githubId || "") || !/^[a-z0-9_-]+(?:\[bot\])?$/i.test(login || ""))
+    return undefined;
+  const email = `${githubId}+${login}@users.noreply.github.com`;
+  return {
+    ...process.env,
+    GIT_AUTHOR_NAME: login,
+    GIT_AUTHOR_EMAIL: email,
+    GIT_COMMITTER_NAME: login,
+    GIT_COMMITTER_EMAIL: email,
+  };
+}
+
+export function draftGitFailure(cause, fallback) {
+  const detail = String(cause.stderr || "");
+  if (
+    /^(?:Author|Committer) identity unknown|auto-detect email address|no email was given|empty ident name/m.test(detail)
+  )
+    return new Error("Could not commit changes. Configure Git author and committer identity for the Hypertest API.", {
+      cause,
+    });
+  if (/gpg failed to sign|failed to sign the data|signingkey or gpg\.ssh\.defaultKeyCommand/i.test(detail))
+    return new Error("Git could not sign the draft commit. Check the signing key and signer for the Hypertest API.", {
+      cause,
+    });
+  return new Error(fallback, { cause });
 }
 
 async function localBranchExists(name) {
@@ -210,7 +239,7 @@ export async function refreshDraftForTurn({ workspace, baseCommit, baseBranch, b
   return { baseCommit: target.commit, baseBranch: currentBranch, branch: undefined, updated: true };
 }
 
-export async function synchronizeDraftWorkspace({ workspace, branch, targetBranch, fetchTarget }) {
+export async function synchronizeDraftWorkspace({ workspace, branch, targetBranch, fetchTarget, commitEnvironment }) {
   workspace = validateWorktreePath(workspace);
   if (typeof targetBranch !== "string" || !targetBranch) throw new Error("This draft has no target branch.");
   const currentBranch = (await git(["branch", "--show-current"], workspace)).stdout.trim();
@@ -244,13 +273,14 @@ export async function synchronizeDraftWorkspace({ workspace, branch, targetBranc
     .catch(() => false);
   if (!alreadyContainsTarget) {
     try {
-      await git(["merge", "--no-edit", target.ref], workspace);
+      await git(["merge", "--no-edit", target.ref], workspace, commitEnvironment);
     } catch (error) {
       const conflicts = await listConflicts(workspace);
       if (!conflicts.length)
-        throw new Error("Could not synchronize the draft with its target branch. Check the workspace and Git status.", {
-          cause: error,
-        });
+        throw draftGitFailure(
+          error,
+          "Could not synchronize the draft with its target branch. Check the workspace and Git status.",
+        );
       return { status: "conflicts", branch, targetBranch: target.branch, baseCommit: target.commit, conflicts };
     }
   }

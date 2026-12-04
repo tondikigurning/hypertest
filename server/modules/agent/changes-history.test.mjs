@@ -6,9 +6,78 @@ import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { createSession } from "./agent-session.mjs";
+import { githubCommitEnvironment } from "./draft-workspace.mjs";
 import { refreshPullRequests } from "./publish-draft.mjs";
 
 const git = promisify(execFile);
+
+test("finalization can retry a draft commit without a configured Git identity", async (t) => {
+  const workspaces = new URL("../../../.cache/automation-agent/workspaces/", import.meta.url);
+  await mkdir(workspaces, { recursive: true });
+  const root = await mkdtemp(new URL("git-identity-", workspaces));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const gitEnvironment = {
+    GIT_CONFIG_GLOBAL: join(root, "empty-gitconfig"),
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: undefined,
+    GIT_AUTHOR_EMAIL: undefined,
+    GIT_COMMITTER_NAME: undefined,
+    GIT_COMMITTER_EMAIL: undefined,
+    EMAIL: undefined,
+  };
+  for (const [key, value] of Object.entries(gitEnvironment)) {
+    const previous = process.env[key];
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  const workspace = join(root, "workspace");
+  await mkdir(workspace);
+  const options = { cwd: workspace };
+  const branch = "draft/local/example-12345678";
+  await git("git", ["init", "--quiet", "--initial-branch", branch], options);
+  await git("git", ["config", "--local", "commit.gpgsign", "false"], options);
+  await git(
+    "git",
+    ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "base"],
+    options,
+  );
+  await git("git", ["config", "--local", "user.useConfigOnly", "true"], options);
+  await assert.rejects(git("git", ["var", "GIT_AUTHOR_IDENT"], options), /no email was given/);
+  const baseCommit = (await git("git", ["rev-parse", "HEAD"], options)).stdout.trim();
+  const stateFile = join(root, "session.json");
+  await writeFile(
+    stateFile,
+    JSON.stringify({ workspace, branch, baseCommit, baseBranch: "development", messages: [] }),
+  );
+  const pullRequest = { url: "https://github.com/example/repo/pull/1", number: 1 };
+  const publish = t.mock.fn(async () => pullRequest);
+  const session = createSession({
+    stateFile,
+    publish,
+    synchronize: async () => ({ status: "current", branch, targetBranch: "development", baseCommit, conflicts: [] }),
+  });
+  await writeFile(join(workspace, "draft.txt"), "reviewed draft\n");
+  const review = await session.diff();
+
+  await assert.rejects(session.finalize("Publish draft", review.digest), /Configure Git author and committer/);
+  assert.equal(publish.mock.callCount(), 0);
+  assert.equal((await session.diff()).digest, review.digest);
+
+  const email = "123+octocat@users.noreply.github.com";
+  const result = await session.finalize(
+    "Publish draft",
+    review.digest,
+    githubCommitEnvironment({ role: "engineer", githubId: "123", displayName: "octocat" }),
+  );
+  assert.deepEqual(result.pullRequest, pullRequest);
+  assert.equal(publish.mock.callCount(), 1);
+  const { stdout } = await git("git", ["log", "-1", "--format=%an <%ae>%n%cn <%ce>"], options);
+  assert.deepEqual(stdout.trim().split(/\r?\n/), [`octocat <${email}>`, `octocat <${email}>`]);
+});
 
 test("reset discards reviewed draft content including committed changes, but rejects a stale review", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "automation-agent-reset-"));

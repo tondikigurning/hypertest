@@ -42,6 +42,7 @@ import {
 } from "./draft-store.mjs";
 import {
   createDraftWorkspace,
+  githubCommitEnvironment,
   listDraftTargets,
   refreshDraftForTurn,
   synchronizeDraftWorkspace,
@@ -693,7 +694,11 @@ export function createAgentRouter({
   });
   router.post("/sync", async (req, res) => {
     try {
-      const result = await req.agentSession.syncWithTarget(req.body?.message, req.body?.digest);
+      const result = await req.agentSession.syncWithTarget(
+        req.body?.message,
+        req.body?.digest,
+        githubCommitEnvironment(req.workspacePrincipal),
+      );
       touchLocalDraft(req.agentIdentity.userId, req.agentDraftId);
       res.json(result);
     } catch (error) {
@@ -711,7 +716,11 @@ export function createAgentRouter({
   });
   router.post("/finalize", async (req, res) => {
     try {
-      const result = await req.agentSession.finalize(req.body?.message, req.body?.digest);
+      const result = await req.agentSession.finalize(
+        req.body?.message,
+        req.body?.digest,
+        githubCommitEnvironment(req.workspacePrincipal),
+      );
       let pullRequest;
       try {
         pullRequest = finalizeLocalDraft(req.agentIdentity.userId, req.agentDraftId, {
@@ -739,7 +748,11 @@ export function createAgentRouter({
   });
   router.post("/commit", async (req, res) => {
     try {
-      const result = await req.agentSession.commitChanges(req.body?.message, req.body?.digest);
+      const result = await req.agentSession.commitChanges(
+        req.body?.message,
+        req.body?.digest,
+        githubCommitEnvironment(req.workspacePrincipal),
+      );
       touchLocalDraft(req.agentIdentity.userId, req.agentDraftId);
       res.json(result);
     } catch (error) {

@@ -23,7 +23,7 @@ import { agentSkillNames, agentWorkflowInstructions } from "./agent-skills.mjs";
 import { getProviderCredential, isModelVerified, recordAgentUsage } from "./agent-store.mjs";
 import { createAgentTools, safeWorkspacePath } from "./agent-tools.mjs";
 import { draftScenarios } from "./draft-scenarios.mjs";
-import { draftMergeInProgress, synchronizeDraftWorkspace } from "./draft-workspace.mjs";
+import { draftGitFailure, draftMergeInProgress, synchronizeDraftWorkspace } from "./draft-workspace.mjs";
 import {
   closeExplorationBrowser,
   explorationFrame,
@@ -996,7 +996,7 @@ export function createSession({
     }
   }
 
-  async function commitChanges(message, digest) {
+  async function commitChanges(message, digest, commitEnvironment) {
     if (!workspace || busy || committing || draftStarting || draftRunner)
       throw new Error("The workspace is unavailable or busy.");
     if (typeof message !== "string" || !message.trim() || message.length > 200 || /[\r\n]/.test(message))
@@ -1046,11 +1046,10 @@ export function createSession({
         save();
         return { commit: expectedHead, branch };
       }
-      await execFileAsync(
-        "git",
-        ["commit", ...(!hasStagedChanges ? ["--allow-empty"] : []), "-m", message.trim()],
-        options,
-      );
+      await execFileAsync("git", ["commit", ...(!hasStagedChanges ? ["--allow-empty"] : []), "-m", message.trim()], {
+        ...options,
+        env: commitEnvironment,
+      });
       const head = await execFileAsync("git", ["rev-parse", "HEAD"], options);
       expectedHead = head.stdout.trim();
       messages.push({
@@ -1067,9 +1066,9 @@ export function createSession({
         cause.message?.startsWith("The workspace")
       )
         throw cause;
-      throw new Error(
+      throw draftGitFailure(
+        cause,
         "Could not commit changes. Check Git identity, commit signing, and repository hooks in the workspace.",
-        { cause },
       );
     } finally {
       committing = false;
@@ -1242,7 +1241,7 @@ export function createSession({
     draftRunDigest = undefined;
   }
 
-  async function syncWithTarget(message, digest) {
+  async function syncWithTarget(message, digest, commitEnvironment) {
     if (!workspace || busy || committing || draftStarting || draftRunner)
       throw new Error("The draft workspace is unavailable or busy.");
     if (!baseBranch) throw new Error("Choose a target branch before synchronizing this draft.");
@@ -1254,7 +1253,7 @@ export function createSession({
         throw new Error("Review the latest draft changes before synchronizing.");
     }
     if (mergeWasInProgress) {
-      const mergeState = await synchronize({ workspace, branch, targetBranch: baseBranch });
+      const mergeState = await synchronize({ workspace, branch, targetBranch: baseBranch, commitEnvironment });
       branch = mergeState.branch;
       baseBranch = mergeState.targetBranch;
       expectedHead = (
@@ -1273,16 +1272,16 @@ export function createSession({
         const review = await diff();
         return { ...mergeState, status: "merge-ready", digest: review.digest };
       }
-      if (patch) await commitChanges(message, digest);
+      if (patch) await commitChanges(message, digest, commitEnvironment);
     } else if (patch) {
-      await commitChanges(message, digest);
+      await commitChanges(message, digest, commitEnvironment);
     }
 
     const previousBaseCommit = baseCommit;
     committing = true;
     let result;
     try {
-      result = await synchronize({ workspace, branch, targetBranch: baseBranch });
+      result = await synchronize({ workspace, branch, targetBranch: baseBranch, commitEnvironment });
       branch = result.branch;
       baseBranch = result.targetBranch;
       baseCommit = result.baseCommit;
@@ -1319,7 +1318,7 @@ export function createSession({
     ].join("\n");
   }
 
-  async function finalize(message, digest) {
+  async function finalize(message, digest, commitEnvironment) {
     if (!workspace || busy || committing || draftStarting || draftRunner)
       throw new Error("Save or discard the draft run evidence before finalizing.");
     if (typeof message !== "string" || !message.trim() || message.length > 200 || /[\r\n]/.test(message))
@@ -1330,7 +1329,7 @@ export function createSession({
     if (!allowAll && review.scenarioDigest && !review.scenarioApproved)
       throw new Error("Review and approve the scenario changes before finalizing.");
 
-    const synchronization = await syncWithTarget(message, digest);
+    const synchronization = await syncWithTarget(message, digest, commitEnvironment);
     if (synchronization.status === "conflicts") {
       const error = new Error(
         `Resolve these target-branch conflicts before finalizing: ${synchronization.conflicts.join(", ")}`,
