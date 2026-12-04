@@ -41,7 +41,11 @@ Given("the template list is filtered by a search value", async ({ messageTemplat
     await messageTemplatesPage.searchForFirstVisibleTemplate();
 });
 
-When("the user resets the list criteria", async ({ messageTemplatesPage }) => {
+When("the user resets the list criteria", async ({ messageTemplatesPage, messagingTemplateManagementPage, page }) => {
+    if (page.url().includes("/messaging-template-management")) {
+        await messagingTemplateManagementPage.resetCriteria();
+        return;
+    }
     await messageTemplatesPage.resetSearch();
 });
 
@@ -274,7 +278,11 @@ When("the user updates its subject to a unique E2E value and its body to realist
     await messageTemplatesPage.updateSelectedContent();
 });
 
-When("the user saves the content changes", async ({ messageTemplatesPage }) => {
+When("the user saves the content changes", async ({ messageTemplatesPage, messagingTemplateManagementPage, page }) => {
+    if (page.url().includes("/messaging-template-management")) {
+        await messagingTemplateManagementPage.saveContentChanges();
+        return;
+    }
     await messageTemplatesPage.saveContentChanges();
 });
 

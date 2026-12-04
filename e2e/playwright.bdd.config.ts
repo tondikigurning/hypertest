@@ -144,7 +144,10 @@ export default defineConfig({
             ...defineBddProject({
                 name: "bdd-chromium-authenticated",
                 ...(preflightDir ? { outputDir: path.join(preflightDir, "bdd-chromium-authenticated") } : {}),
-                features: BDD_FEATURES,
+                // Organization Management features run only in the dedicated org project below.
+                // This prevents an explicitly selected org feature (e.g. preflight) from being
+                // collected a second time by the generic authenticated project.
+                features: BDD_FEATURES.filter((feature: string) => !feature.includes("organization-management/")),
                 steps: BDD_STEPS,
             }),
             use: {
