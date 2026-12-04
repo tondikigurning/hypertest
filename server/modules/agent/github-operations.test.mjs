@@ -151,3 +151,27 @@ test("repository authorization headers cannot silently override the signed-in us
   );
   assert.equal(tokenRead, false);
 });
+
+test("Git failures identify the operation without exposing the raw Git error", async () => {
+  const run = async (_command, args) => {
+    if (args[0] === "push")
+      throw Object.assign(new Error("Git fixture failed"), {
+        stderr: "remote: error: GH007: Your push would publish a private email address. private-fixture",
+      });
+    return { stdout: args[0] === "remote" ? "https://github.com/owner/repo.git" : "" };
+  };
+  const adapter = createGithubOperations("engineer", {
+    run,
+    token: async () => "fixture-token",
+    request: async () => ({ ok: true, json: async () => [] }),
+  });
+  await assert.rejects(
+    adapter.publish({
+      workspace: "workspace",
+      branch: "draft/local/test-12345678",
+      baseBranch: "development",
+      title: "Test",
+    }),
+    { message: "GitHub Git push was rejected. Check the branch rules, commit email policy, and remote branch state." },
+  );
+});

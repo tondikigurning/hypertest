@@ -4142,6 +4142,9 @@ body:has(dialog[open]) .floating-run {
   background: #fff2f1;
   color: #a23636;
 }
+.local-run .draft-discard-button {
+  margin-top: 10px;
+}
 .draft-run-results {
   display: grid;
   gap: 10px;
@@ -4191,11 +4194,42 @@ body:has(dialog[open]) .floating-run {
 .draft-run-result a:hover {
   text-decoration: underline;
 }
+.draft-run-history summary {
+  cursor: pointer;
+  color: #6043a2;
+  font-weight: 600;
+}
+.draft-run-history .draft-run-result {
+  margin-top: 10px;
+}
+.draft-run-history summary:focus-visible {
+  outline: 2px solid #8068cf;
+  outline-offset: 3px;
+}
 .draft-run-confirm-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  padding: 0 24px 24px;
+}
+.draft-confirm-dialog {
+  width: min(540px, calc(100vw - 32px));
+}
+.draft-confirm-details {
+  display: grid;
+  gap: 16px;
+  margin: 20px 24px;
+  color: #39445a;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.draft-confirm-details p {
+  margin: 0;
+}
+.draft-confirm-dialog .group-run-heading + .draft-run-confirm-actions {
+  padding-top: 20px;
 }
 .draft-run-confirm-actions button {
   min-height: 36px;
@@ -4223,8 +4257,12 @@ body:has(dialog[open]) .floating-run {
   opacity: 0.6;
 }
 @media (max-width: 480px) {
+  .draft-confirm-details {
+    margin-inline: 20px;
+  }
   .draft-run-confirm-actions {
     flex-direction: column-reverse;
+    padding-inline: 20px;
   }
   .draft-run-confirm-actions button {
     width: 100%;

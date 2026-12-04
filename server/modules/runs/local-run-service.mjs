@@ -8,7 +8,12 @@ import { createResultJournal, pendingDirectory } from "../results/result-journal
 import { mergeRunResults } from "./merge-run-results.mjs";
 import { createRunEventReader } from "./run-event-reader.mjs";
 import { createRunProgress } from "./run-progress.mjs";
-import { featureFilePatterns, missingSelectedIds, selectionPattern } from "./run-selection.mjs";
+import {
+  featureFilePatterns,
+  missingSelectedIds,
+  selectedIdsInMultipleProjects,
+  selectionPattern,
+} from "./run-selection.mjs";
 import { runnerFingerprint } from "./runner-fingerprint.mjs";
 
 const e2eWorkspace = resolve(import.meta.dirname, "../../../e2e");
@@ -80,6 +85,7 @@ export function createLocalRunService({
   evidenceUploadTimeoutMs = 60_000,
   maxRuntimeMs,
   safeProcessEnvironment = false,
+  sanitizeTestError,
   logError = (details) => process.stderr.write(`Local runner failed ${JSON.stringify(details)}\n`),
   onFinished = async () => {},
   resultStore,
@@ -143,6 +149,7 @@ export function createLocalRunService({
         title: test.title,
         status: test.status,
         durationMs: test.durationMs,
+        ...(sanitizeTestError && test.error ? { error: sanitizeTestError(test.error) } : {}),
         steps: test.steps || [],
         attachments: (test.attachments || []).map((attachment, index) => ({
           index,
@@ -166,8 +173,16 @@ export function createLocalRunService({
         clearTimeout(timeoutTimer);
         clearTimeout(forceKillTimer);
         if (run.child === child) run.child = undefined;
+        if (run.forceKill === forceKill) run.forceKill = undefined;
         resolvePromise(ok);
       };
+      const forceKill = () => {
+        if (!forceKillTimer) {
+          forceKillTimer = setTimeout(() => child.kill("SIGKILL"), 5000);
+          forceKillTimer.unref?.();
+        }
+      };
+      run.forceKill = forceKill;
       child.on("error", () => finish(false));
       child.on("close", (code) => finish(!timedOut && code === 0));
       if (timeoutMs > 0) {
@@ -265,6 +280,11 @@ export function createLocalRunService({
       const missing = missingSelectedIds(run.scenarioIds, suites);
       if (missing.length) {
         run.error = `Not registered in Playwright or no executable examples: ${missing.join(", ")}. No scenarios were run.`;
+        return;
+      }
+      const repeated = selectedIdsInMultipleProjects(run.scenarioIds, suites);
+      if (repeated.length) {
+        run.error = `Collected in multiple Playwright projects: ${repeated.join(", ")}. No scenarios were run.`;
         return;
       }
       if (run.cancelRequested) return;
@@ -420,6 +440,7 @@ export function createLocalRunService({
       run.cancelRequested = true;
       run.stage = "cancelling";
       if (run.child?.pid) {
+        run.forceKill?.();
         if (process.platform === "win32") {
           const child = run.child;
           spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true }).on(

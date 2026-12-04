@@ -88,6 +88,27 @@ function gitEnvironment(token) {
   return environment;
 }
 
+function githubGitFailure(operation, error) {
+  // Git and remote output can contain credentials and repository details.
+  const detail = typeof error.stderr === "string" ? error.stderr : "";
+  if (
+    /repository not found|authentication failed|invalid username or token|could not read username|requested URL returned error: (401|403|404)\b|write access to repository not granted|permission to .* denied to/i.test(
+      detail,
+    )
+  )
+    return `GitHub Git ${operation} failed. Check repository access and sign in with GitHub again.`;
+  if (
+    /repository rule violations|protected branch|non-fast-forward|fetch first|pre-receive hook declined|GH007/i.test(
+      detail,
+    )
+  )
+    return `GitHub Git ${operation} was rejected. Check the branch rules, commit email policy, and remote branch state.`;
+  if (/could not resolve host|failed to connect|ssl certificate|server certificate verification/i.test(detail))
+    return `GitHub Git ${operation} could not connect. Check Git HTTPS connectivity from the Hypertest container.`;
+  if (error.killed) return `GitHub Git ${operation} timed out.`;
+  return `GitHub Git ${operation} failed. Check Git and repository access from the Hypertest container.`;
+}
+
 export function createGithubOperations(userId, { run = execute, request = fetch, token = githubToken } = {}) {
   async function repository(workspace) {
     const options = { cwd: workspace, timeout: 30000, windowsHide: true, env: gitEnvironment() };
@@ -116,8 +137,11 @@ export function createGithubOperations(userId, { run = execute, request = fetch,
         windowsHide: true,
         env: gitEnvironment(accessToken),
       });
-    } catch {
-      throw new Error("GitHub operation failed. Check repository access or sign in with GitHub again.");
+    } catch (error) {
+      if (args[0] === "check-ref-format") throw new Error("The target branch name is invalid.");
+      if (args[0] === "merge-base" && error.code === 1)
+        throw new Error("The GitHub target branch advanced. Synchronize and review the draft before retrying.");
+      throw new Error(githubGitFailure(args[0], error));
     }
   }
   async function api(path, accessToken, options = {}) {

@@ -91,7 +91,10 @@ export function createAuthRouter({
   }
   router.get("/session", async (req, res, next) => {
     try {
-      res.json({ user: (await findWorkspaceSession(cookies(req)[sessionCookie])) || null });
+      const session = await findWorkspaceSession(cookies(req)[sessionCookie]);
+      if (!session) return res.json({ user: null });
+      const { githubId: _githubId, ...user } = session;
+      res.json({ user });
     } catch (error) {
       next(error);
     }

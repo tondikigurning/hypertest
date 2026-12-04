@@ -24,6 +24,7 @@ export async function findWorkspaceSession(token, db = database()) {
       id: workspaceUsers.id,
       role: workspaceUsers.role,
       displayName: workspaceUsers.displayName,
+      githubId: workspaceUsers.githubId,
       username: workspaceUsers.username,
       mustChangePassword: workspaceUsers.mustChangePassword,
     })

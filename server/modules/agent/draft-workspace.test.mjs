@@ -95,7 +95,7 @@ test("authenticated synchronization uses the fetched remote target instead of a 
   await git("git", ["branch", "development", base], cwd);
   await git("git", ["remote", "add", "origin", join(root, "missing-origin.git")], cwd);
   await git("git", ["update-ref", "refs/remotes/origin/development", base], cwd);
-  const { createDraftWorkspace, synchronizeDraftWorkspace } = await import(
+  const { createDraftWorkspace, githubCommitEnvironment, synchronizeDraftWorkspace } = await import(
     pathToFileURL(join(moduleDir, "draft-workspace.mjs")).href
   );
   const draft = await createDraftWorkspace({
@@ -120,4 +120,24 @@ test("authenticated synchronization uses the fetched remote target instead of a 
   assert.equal(fetched, true);
   assert.equal(sync.baseCommit, remoteHead);
   assert.equal((await git("git", ["rev-parse", "HEAD"], { cwd: draft.workspace })).stdout.trim(), remoteHead);
+
+  const draftCwd = { cwd: draft.workspace };
+  await git("git", [...commit, "draft work"], draftCwd);
+  await git("git", [...commit, "second remote update"], cwd);
+  const secondRemoteHead = (await git("git", ["rev-parse", "HEAD"], cwd)).stdout.trim();
+  await git("git", ["config", "--local", "commit.gpgsign", "false"], cwd);
+  const merged = await synchronizeDraftWorkspace({
+    workspace: draft.workspace,
+    branch: sync.branch,
+    targetBranch: "development",
+    commitEnvironment: githubCommitEnvironment({ role: "engineer", githubId: "456", displayName: "other-engineer" }),
+    fetchTarget: async () => {
+      await git("git", ["update-ref", "refs/remotes/origin/development", secondRemoteHead], cwd);
+    },
+  });
+  assert.equal(merged.status, "updated");
+  assert.equal(merged.baseCommit, secondRemoteHead);
+  const { stdout } = await git("git", ["log", "-1", "--format=%ae %ce"], draftCwd);
+  const email = "456+other-engineer@users.noreply.github.com";
+  assert.equal(stdout.trim(), `${email} ${email}`);
 });

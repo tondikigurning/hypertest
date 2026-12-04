@@ -39,6 +39,11 @@ try {
   stage = "copying the draft";
   // /draft is an empty tmpfs mount, so the destination directory already exists.
   await cp("/snapshot", workspace, { recursive: true, force: false });
+  // The runner and reporter must come from the same Hypertest runtime, even for older draft bases.
+  await cp(
+    "/workspace/server/modules/runs/playwright-reporter.mjs",
+    join(workspace, "server/modules/runs/playwright-reporter.mjs"),
+  );
   stage = "preparing draft dependencies";
   const dependencyLinks = [
     ["/workspace/node_modules", join(workspace, "node_modules")],
@@ -105,9 +110,14 @@ try {
     }
     publish(service.publicRun());
   }
-} catch {
+} catch (cause) {
+  const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+  const detail =
+    stage === "copying the draft" && ["EACCES", "EPERM", "ENOSPC", "ENOENT", "EIO", "EROFS"].includes(code)
+      ? ` (${code})`
+      : "";
   process.stdout.write(
-    `${JSON.stringify({ type: "error", error: `The isolated draft runner failed while ${stage}.` })}\n`,
+    `${JSON.stringify({ type: "error", error: `The isolated draft runner failed while ${stage}${detail}.` })}\n`,
   );
   if (service) {
     try {

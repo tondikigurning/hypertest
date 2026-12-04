@@ -23,7 +23,7 @@ import { agentSkillNames, agentWorkflowInstructions } from "./agent-skills.mjs";
 import { getProviderCredential, isModelVerified, recordAgentUsage } from "./agent-store.mjs";
 import { createAgentTools, safeWorkspacePath } from "./agent-tools.mjs";
 import { draftScenarios } from "./draft-scenarios.mjs";
-import { draftMergeInProgress, synchronizeDraftWorkspace } from "./draft-workspace.mjs";
+import { draftGitFailure, draftMergeInProgress, synchronizeDraftWorkspace } from "./draft-workspace.mjs";
 import {
   closeExplorationBrowser,
   explorationFrame,
@@ -301,6 +301,12 @@ async function searchContextFiles(workspace, query) {
   return matches.sort((a, b) => a.localeCompare(b)).slice(0, 30);
 }
 
+const dependencyExcludes = [
+  ":(exclude,top,literal)node_modules",
+  ":(exclude,top,literal)e2e/node_modules",
+  ":(exclude,top,literal)packages/internal/test-utils/node_modules",
+];
+
 export async function workspaceDiff(workspace, baseline = "HEAD") {
   const options = { cwd: workspace, maxBuffer: 2 * 1024 * 1024, timeout: 30000 };
   const tracked = await execFileAsync(
@@ -308,7 +314,11 @@ export async function workspaceDiff(workspace, baseline = "HEAD") {
     ["diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", baseline, "--"],
     options,
   );
-  const others = await execFileAsync("git", ["ls-files", "--others", "--exclude-standard", "-z"], options);
+  const others = await execFileAsync(
+    "git",
+    ["ls-files", "--others", "--exclude-standard", "-z", "--", ".", ...dependencyExcludes],
+    options,
+  );
   let patch = tracked.stdout;
   if (Buffer.byteLength(patch) > 1048576) throw new Error("Changes are too large to display in the agent panel.");
   for (const file of others.stdout.split("\0").filter(Boolean)) {
@@ -317,7 +327,7 @@ export async function workspaceDiff(workspace, baseline = "HEAD") {
     if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error("Cannot review a file outside the workspace.");
     const info = await lstat(absolute);
     if (!info.isFile() || info.size > 262144)
-      throw new Error("A new file is too large or cannot be reviewed as a regular file.");
+      throw new Error(`A new file is too large or cannot be reviewed as a regular file: ${JSON.stringify(file)}.`);
     try {
       await execFileAsync(
         "git",
@@ -340,7 +350,11 @@ export async function workspaceDiff(workspace, baseline = "HEAD") {
 export async function scenarioChanges(workspace, baseline = "HEAD") {
   const options = { cwd: workspace, maxBuffer: 2 * 1024 * 1024, timeout: 30000 };
   const tracked = await execFileAsync("git", ["diff", "--name-only", "-z", baseline, "--"], options);
-  const untracked = await execFileAsync("git", ["ls-files", "--others", "--exclude-standard", "-z"], options);
+  const untracked = await execFileAsync(
+    "git",
+    ["ls-files", "--others", "--exclude-standard", "-z", "--", ".", ...dependencyExcludes],
+    options,
+  );
   const paths = [...new Set(`${tracked.stdout}\0${untracked.stdout}`.split("\0").filter(Boolean))].sort();
   const featureFiles = paths.filter((file) => file.startsWith("e2e/tests/bdd/features/") && file.endsWith(".feature"));
   const hasImplementation = paths.some(
@@ -892,6 +906,15 @@ export function createSession({
       throw new Error("The workspace branch changed outside the review flow. Inspect the worktree before continuing.");
   }
 
+  function scenarioReviewStatus(changes) {
+    if (!changes.scenarioDigest) return "No changed feature snapshot requires scenario review.";
+    const snapshot = `Scenario snapshot ${changes.scenarioDigest}.`;
+    if (changes.scenarioDigest === approvedScenarioDigest) return `${snapshot} Manually approved in Chat or Changes.`;
+    if (allowAll)
+      return `${snapshot} Allow all is active. The scenario gate is bypassed automatically for this session.`;
+    return `${snapshot} Manual approval is pending in Chat or Changes.`;
+  }
+
   async function approveScenarios(digest) {
     if (!workspace || busy || committing || draftStarting || draftRunner)
       throw new Error("The workspace is unavailable or busy.");
@@ -906,11 +929,6 @@ export function createSession({
       if (!changes.scenarioDigest) throw new Error("There are no scenario changes to approve.");
       if (changes.scenarioDigest === approvedScenarioDigest)
         throw new Error("This scenario version is already approved.");
-      const pendingChanges = await scenarioChanges(workspace);
-      if (pendingChanges.hasImplementation && changes.scenarioDigest !== approvedScenarioDigest)
-        throw new Error(
-          "Review is blocked because the workspace already contains E2E implementation changes. Preserve those changes separately and remove them from this draft before approving the scenario changes.",
-        );
       const confirmed = await workspaceDiff(workspace, baseCommit);
       if (createHash("sha256").update(confirmed).digest("hex") !== digest)
         throw new Error("Changes have changed since review. Review them again.");
@@ -946,7 +964,11 @@ export function createSession({
         throw new Error("Changes have changed since review. Review them again.");
       const options = { cwd: workspace, maxBuffer: 2 * 1024 * 1024, timeout: 30000 };
       const untracked = (
-        await execFileAsync("git", ["ls-files", "--others", "--exclude-standard", "-z"], options)
+        await execFileAsync(
+          "git",
+          ["ls-files", "--others", "--exclude-standard", "-z", "--", ".", ...dependencyExcludes],
+          options,
+        )
       ).stdout
         .split("\0")
         .filter(Boolean);
@@ -974,7 +996,7 @@ export function createSession({
     }
   }
 
-  async function commitChanges(message, digest) {
+  async function commitChanges(message, digest, commitEnvironment) {
     if (!workspace || busy || committing || draftStarting || draftRunner)
       throw new Error("The workspace is unavailable or busy.");
     if (typeof message !== "string" || !message.trim() || message.length > 200 || /[\r\n]/.test(message))
@@ -1005,7 +1027,7 @@ export function createSession({
         branchCandidate = branchName;
         save();
       }
-      await execFileAsync("git", ["add", "--all", "--"], options);
+      await execFileAsync("git", ["add", "--all", "--", ".", ...dependencyExcludes], options);
       const after = await workspaceDiff(workspace, baseCommit);
       if (createHash("sha256").update(after).digest("hex") !== digest)
         throw new Error("Changes have changed since review. Review them again.");
@@ -1024,11 +1046,10 @@ export function createSession({
         save();
         return { commit: expectedHead, branch };
       }
-      await execFileAsync(
-        "git",
-        ["commit", ...(!hasStagedChanges ? ["--allow-empty"] : []), "-m", message.trim()],
-        options,
-      );
+      await execFileAsync("git", ["commit", ...(!hasStagedChanges ? ["--allow-empty"] : []), "-m", message.trim()], {
+        ...options,
+        env: commitEnvironment,
+      });
       const head = await execFileAsync("git", ["rev-parse", "HEAD"], options);
       expectedHead = head.stdout.trim();
       messages.push({
@@ -1045,9 +1066,9 @@ export function createSession({
         cause.message?.startsWith("The workspace")
       )
         throw cause;
-      throw new Error(
+      throw draftGitFailure(
+        cause,
         "Could not commit changes. Check Git identity, commit signing, and repository hooks in the workspace.",
-        { cause },
       );
     } finally {
       committing = false;
@@ -1057,7 +1078,10 @@ export function createSession({
   async function startDraft(input, environment, variables, fromAgent = false, signal) {
     if (!workspace || (busy && !fromAgent) || committing || draftStarting)
       throw new Error("The draft workspace is unavailable or busy.");
-    if (draftRunner) throw new Error("Save or discard the previous draft run evidence before starting another run.");
+    if (draftRunner)
+      throw new Error(
+        "The previous draft run is still active or its evidence is being saved in the open Hypertest browser. Wait for saving to finish. If saving fails, open that scenario's draft results and use Discard temporary evidence, or retry saving.",
+      );
     if (!environment || input?.safetyAcknowledged !== true)
       throw new Error("Confirm the target and E2E-owned data for this scenario before running.");
     if (
@@ -1108,6 +1132,11 @@ export function createSession({
       throw new Error("Select a scenario with a unique executable ID before running a draft test.");
     if (dataOwner !== "e2e-owned")
       throw new Error("Draft execution requires E2E-owned test data. Shared or unknown data remains read-only.");
+    // The browser polls once a second and owns saving temporary evidence. Give it time to clear a finished run.
+    const evidenceDeadline = Date.now() + 5000;
+    while (draftRunner && !draftRunner.active() && Date.now() < evidenceDeadline && !signal?.aborted) {
+      await new Promise((resolveTimer) => setTimeout(resolveTimer, 250));
+    }
     if (!environment?.target) throw new Error("Select an environment before running a draft test.");
     if (
       !variables ||
@@ -1140,19 +1169,21 @@ export function createSession({
       true,
       signal,
     );
+    // The browser can save and clear the session's reference while the agent is awaiting this result.
+    const activeRun = draftRunner;
     const startedAt = Date.now();
-    while (draftRunner?.active()) {
+    while (activeRun.active()) {
       if (signal?.aborted) {
-        await draftRunner.cancel();
+        await activeRun.cancel();
         break;
       }
       if (Date.now() - startedAt > 12 * 60 * 1000) {
-        await draftRunner.cancel();
+        await activeRun.cancel();
         break;
       }
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 500));
     }
-    const result = draftRun();
+    const result = activeRun.publicRun();
     if (!result) throw new Error("The isolated draft runner returned no result.");
     const resultLines = [
       `Draft test result: ${result.status}${result.timedOut ? " (time limit reached)" : ""}`,
@@ -1173,7 +1204,7 @@ export function createSession({
       status: result.status,
       scenarioId: result.scenarioId,
       target: result.target,
-      tests: result.tests.map(({ title, status, durationMs, steps }) => ({
+      tests: result.tests.map(({ title, status, durationMs, steps, error }) => ({
         title,
         status,
         durationMs,
@@ -1181,8 +1212,11 @@ export function createSession({
           variables.E2E_USERNAME,
           variables.E2E_PASSWORD,
         ]),
+        error: error ? redactAgentText(error, [variables.E2E_USERNAME, variables.E2E_PASSWORD]) : undefined,
       })),
       timedOut: result.timedOut,
+      done: result.done,
+      stage: result.stage,
       evidenceUpload: result.evidenceUpload,
       isolated: true,
       error: result.error,
@@ -1207,7 +1241,7 @@ export function createSession({
     draftRunDigest = undefined;
   }
 
-  async function syncWithTarget(message, digest) {
+  async function syncWithTarget(message, digest, commitEnvironment) {
     if (!workspace || busy || committing || draftStarting || draftRunner)
       throw new Error("The draft workspace is unavailable or busy.");
     if (!baseBranch) throw new Error("Choose a target branch before synchronizing this draft.");
@@ -1219,7 +1253,7 @@ export function createSession({
         throw new Error("Review the latest draft changes before synchronizing.");
     }
     if (mergeWasInProgress) {
-      const mergeState = await synchronize({ workspace, branch, targetBranch: baseBranch });
+      const mergeState = await synchronize({ workspace, branch, targetBranch: baseBranch, commitEnvironment });
       branch = mergeState.branch;
       baseBranch = mergeState.targetBranch;
       expectedHead = (
@@ -1238,16 +1272,16 @@ export function createSession({
         const review = await diff();
         return { ...mergeState, status: "merge-ready", digest: review.digest };
       }
-      if (patch) await commitChanges(message, digest);
+      if (patch) await commitChanges(message, digest, commitEnvironment);
     } else if (patch) {
-      await commitChanges(message, digest);
+      await commitChanges(message, digest, commitEnvironment);
     }
 
     const previousBaseCommit = baseCommit;
     committing = true;
     let result;
     try {
-      result = await synchronize({ workspace, branch, targetBranch: baseBranch });
+      result = await synchronize({ workspace, branch, targetBranch: baseBranch, commitEnvironment });
       branch = result.branch;
       baseBranch = result.targetBranch;
       baseCommit = result.baseCommit;
@@ -1284,7 +1318,7 @@ export function createSession({
     ].join("\n");
   }
 
-  async function finalize(message, digest) {
+  async function finalize(message, digest, commitEnvironment) {
     if (!workspace || busy || committing || draftStarting || draftRunner)
       throw new Error("Save or discard the draft run evidence before finalizing.");
     if (typeof message !== "string" || !message.trim() || message.length > 200 || /[\r\n]/.test(message))
@@ -1295,7 +1329,7 @@ export function createSession({
     if (!allowAll && review.scenarioDigest && !review.scenarioApproved)
       throw new Error("Review and approve the scenario changes before finalizing.");
 
-    const synchronization = await syncWithTarget(message, digest);
+    const synchronization = await syncWithTarget(message, digest, commitEnvironment);
     if (synchronization.status === "conflicts") {
       const error = new Error(
         `Resolve these target-branch conflicts before finalizing: ${synchronization.conflicts.join(", ")}`,
@@ -1531,7 +1565,7 @@ export function createSession({
         context +=
           "\nBefore asking product-context questions, search database PRDs for the current module and menu and read the matching virtual docs/prd/<module>/<menu>.md identifier. Reuse its answered context. Treat validated items according to their recorded review method; keep unvalidated observed items and assumptions visibly unconfirmed. Ask only for context the PRD and conversation do not answer.";
       context +=
-        "\nBefore changing scenario intent, use confirm_flows to present the discovered flow list, the feature path, and its matching PRD. Wait for explicit flow confirmation. Flow confirmation is separate from scenario review and live-data permission; include every affected existing and new flow ID.";
+        "\nBefore changing scenario intent, use confirm_flows for the discovered flow list, exact feature path, and owning PRD. Follow the configured approval mode. Include all affected existing and new flow IDs.";
       const currentScenarios = await scenarioChanges(workspace, baseCommit);
       const hasApprovedScenarios =
         currentScenarios.scenarioDigest && currentScenarios.scenarioDigest === approvedScenarioDigest;
@@ -1583,7 +1617,12 @@ export function createSession({
         requestUserInput,
         requestApproval,
         runBrowserCommand: (args) => runBrowserCommand(workspace, explorationBrowser, args),
-        getDiff: async () => ({ patch: await workspaceDiff(workspace, baseCommit) }),
+        getDiff: async () => {
+          const patch = await workspaceDiff(workspace, baseCommit);
+          const changes = await scenarioChanges(workspace, baseCommit);
+          const { hasImplementation } = await scenarioChanges(workspace);
+          return { patch, review: scenarioReviewStatus({ ...changes, hasImplementation }) };
+        },
         readBaselineFeature: async (path) => {
           await verifyHead();
           try {
@@ -1682,18 +1721,17 @@ export function createSession({
           }
           if (!allowAll)
             await authorizeScenarioImplementationWrite(workspace, baseCommit, path, approvedScenarioDigest);
-          if (!allowAll)
-            await authorizeFlowWrite({
-              workspace,
-              path,
-              content,
-              confirmations: confirmedFlows,
-              safePath: safeWorkspacePath,
-              readPrd: (value) => {
-                if (!prdStore) throw new Error("PRD database store is unavailable.");
-                return prdStore.read(value);
-              },
-            });
+          await authorizeFlowWrite({
+            workspace,
+            path,
+            content,
+            confirmations: confirmedFlows,
+            safePath: safeWorkspacePath,
+            readPrd: (value) => {
+              if (!prdStore) throw new Error("PRD database store is unavailable.");
+              return prdStore.read(value);
+            },
+          });
         },
         onFileWritten: async (path, content) => {
           const feature = featureReviewPath(path);
@@ -1710,7 +1748,11 @@ export function createSession({
           const result = await checkIsolatedDraft({ workspace, baseCommit, ids, signal });
           if ((await workspaceDiff(workspace, baseCommit)) !== patch)
             throw new Error("Draft source changed during preflight. Check the current snapshot.");
-          return { sourceDigest: contentDigest(patch), result: redactAgentText(result, secrets) };
+          return {
+            sourceDigest: contentDigest(patch),
+            passed: result.passed,
+            output: redactAgentText(result.output, secrets),
+          };
         },
         runDraftScenario: async (input, signal) => {
           if (activeSkill !== "write-e2e-code")
@@ -1762,9 +1804,7 @@ export function createSession({
           "During longer work, provide brief, useful progress updates at meaningful milestones: what you learned, what you are doing next, and any actual blocker. Continue the task after an update. Do not imply a tool action succeeded before its result is available, and do not repeat tool logs as commentary.",
           "Keep passwords, API keys and tokens out of chat, files, output and logs. Variables are provided outside chat. Browser access is restricted to the selected environment; live interactions require separate scoped data-safety approval with explicit data ownership. After activating write-e2e-code, an approved and implemented uniquely identified draft scenario may be run only through run_draft_scenario, which requires E2E-owned data, separate explicit data-safety approval and the isolated runner. Draft results are temporary and separate from official explorer results. Scenario panel approval is separate from PRD, flow and data-safety approval.",
           "Read the database PRD for matching product context before asking questions. Preserve validated requirements and clearly identify unconfirmed observations and assumptions.",
-          hasApprovedScenarios
-            ? "The initial scenario snapshot was approved in Changes. Writes and runs revalidate its current digest."
-            : "Scenario intent changes must be approved using the control in Chat or Changes before implementation or execution. Existing implemented scenarios may be technically repaired without changing intent.",
+          "Use show_diff for current scenario review status after a feature edit or when recovering a handoff. Server review state takes precedence over historical chat and handoff notes.",
           syncConflicts.length
             ? `Resolve these untrusted conflict paths in this workspace only and preserve both intents: ${JSON.stringify(syncConflicts)}. Do not commit; the user must review and synchronize again.`
             : "",

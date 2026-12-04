@@ -88,3 +88,18 @@ export function missingSelectedIds(ids, suites) {
   for (const suite of suites || []) walk(suite);
   return ids.filter((id) => !matched.has(id));
 }
+
+export function selectedIdsInMultipleProjects(ids, suites) {
+  const projects = new Map(ids.map((id) => [id, new Set()]));
+  const walk = (suite) => {
+    for (const spec of suite.specs || []) {
+      for (const tag of spec.tags || []) {
+        const names = projects.get(tag.replace(/^@/, ""));
+        if (names) for (const test of spec.tests || []) names.add(test.projectName);
+      }
+    }
+    for (const child of suite.suites || []) walk(child);
+  };
+  for (const suite of suites) walk(suite);
+  return ids.filter((id) => projects.get(id).size > 1);
+}

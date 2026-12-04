@@ -339,9 +339,11 @@ test("baseline feature reader compares the immutable base with the draft and rej
   assert.match(transcript, /baseline feature is unavailable/);
 });
 
-test("show_diff identifies an incomplete patch", async () => {
-  const agentTools = createAgentTools({ getDiff: async () => ({ patch: "x".repeat(48001) }) });
+test("show_diff preserves current review status when the patch is truncated", async () => {
+  const review = "Allow all is active. The scenario gate is bypassed automatically for this session.";
+  const agentTools = createAgentTools({ getDiff: async () => ({ patch: "x".repeat(48001), review }) });
   const result = await agentTools.show_diff.execute({});
+  assert.ok(result.startsWith(review));
   assert.match(result, /Diff truncated; inspect the complete Changes panel/);
 });
 
@@ -594,7 +596,7 @@ test("chat hands off skills and reviews artifacts without running workspace scen
   );
 });
 
-test("scenario-only batches can be reviewed cumulatively before implementation changes", async (t) => {
+test("scenario review tracks the current snapshot alongside implementation changes", async (t) => {
   const { session, workspace } = await workflow(t, [{ text: "Ready." }]);
   await session.send("Prepare scenario batches.");
   await waitFor(session, (state) => !state.busy);
@@ -625,7 +627,10 @@ test("scenario-only batches can be reviewed cumulatively before implementation c
   await mkdir(join(implementation, ".."), { recursive: true });
   await writeFile(implementation, "// implementation\n");
   await writeFile(featureFile, `${second}  Scenario: Duplicate\n    Given an order\n`);
-  await assert.rejects(session.approveScenarios((await session.diff()).digest), /already contains E2E implementation/);
+  const mixedReview = await session.diff();
+  await assert.rejects(session.approveScenarios(firstReview.digest), /changed since review/);
+  await session.approveScenarios(mixedReview.digest);
+  assert.equal((await session.diff()).scenarioApproved, true);
   assert.equal(await readFile(implementation, "utf8"), "// implementation\n");
 });
 
@@ -680,6 +685,7 @@ test("allow all resolves pending review and permits subsequent flow and implemen
     { tool: "use_skill", input: { skill: "write-prd" } },
     { tool: "write_file", input: { path: prdPath, content: prd } },
     { tool: "use_skill", input: { skill: "write-e2e-scenarios" } },
+    { tool: "write_file", input: { path: featurePath, content: feature } },
     { tool: "confirm_flows", input: { featurePath, prdPath, flows: [{ id: "LIST", description: "List orders" }] } },
     { tool: "write_file", input: { path: featurePath, content: feature } },
     { tool: "use_skill", input: { skill: "write-e2e-code" } },
@@ -687,7 +693,7 @@ test("allow all resolves pending review and permits subsequent flow and implemen
     { text: "Finished." },
   ];
   let runs = 0;
-  const { session, workspace } = await workflow(t, responses, {
+  const { session, workspace, requests } = await workflow(t, responses, {
     startIsolatedDraftRun: async () => {
       runs++;
       return {
@@ -712,6 +718,7 @@ test("allow all resolves pending review and permits subsequent flow and implemen
   await waitFor(session, (state) => !state.busy);
   assert.equal(session.snapshot().allowAll, true);
   assert.equal(await readFile(join(workspace, implementation), "utf8"), "// implementation\n");
+  assert.match(JSON.stringify(requests.at(-1)), /Confirm the affected flow list/);
   assert.equal(runs, 0);
   assert.equal((await session.diff()).scenarioApproved, false);
   await session.discardDraftRun();
@@ -811,6 +818,60 @@ test("draft execution tool is present but cannot run before the implementation s
   assert.equal(runs, 0);
   assert.equal(session.draftRun(), null);
   assert.ok(requests.some((request) => request.tools?.some((item) => item.function?.name === "run_draft_scenario")));
+});
+
+test("agent receives draft failure after the browser clears the completed run", async (t) => {
+  const feature = `Feature: Orders\n  @${scenarioId}\n  Scenario: List orders\n    Given the orders page is open\n`;
+  const responses = [
+    { tool: "use_skill", input: { skill: "write-e2e-code" } },
+    { tool: "write_file", input: { path: "e2e/tests/bdd/steps/example/orders.steps.ts", content: "// draft\n" } },
+    { tool: "run_draft_scenario", input: { scenarioId, file: "example/orders.feature", dataOwner: "e2e-owned" } },
+    { text: "Inspected the result." },
+  ];
+  let active = true;
+  let started;
+  const running = new Promise((resolve) => {
+    started = resolve;
+  });
+  const { session, requests } = await workflow(
+    t,
+    responses,
+    {
+      startIsolatedDraftRun: async () => {
+        started();
+        return {
+          active: () => active,
+          publicRun: () => ({
+            scenarioId,
+            status: "failed",
+            done: true,
+            target: "https://example.invalid",
+            tests: [{ title: "List orders", status: "failed", error: "Locator timed out for [redacted]", steps: [] }],
+          }),
+          dispose: async () => {},
+        };
+      },
+    },
+    { [featurePath]: feature },
+  );
+  session.setAllowAll(true);
+  await session.send(
+    "Run the draft scenario.",
+    undefined,
+    undefined,
+    [],
+    undefined,
+    { label: "Test", target: "https://example.invalid" },
+    { E2E_USERNAME: "fixture-user", E2E_PASSWORD: "fixture-password" },
+  );
+  await running;
+  // Let the tool capture its run reference before the browser saves and clears it.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  active = false;
+  await session.discardDraftRun();
+  await waitFor(session, (state) => !state.busy);
+  assert.match(JSON.stringify(requests), /Locator timed out for \[redacted\]/);
+  assert.doesNotMatch(JSON.stringify(requests), /fixture-password|fixture-user/);
 });
 
 test("browser locator inspection stays read-only and CLI option overrides are rejected", async () => {

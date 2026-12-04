@@ -52,9 +52,15 @@ const AUTH_FILE = STORAGE_STATE_FILE || process.env.SETUP_AUTH_FILE || path.join
 const BDD_STEPS = ["tests/bdd/steps/**/*.ts", "tests/bdd/fixtures/**/*.ts"];
 const BDD_REPORT_DIR = process.env.REPORT_DIR || path.join(import.meta.dirname, "playwright-report", "bdd");
 const BDD_OUTPUT_DIR = process.env.OUTPUT_DIR || path.join(import.meta.dirname, "test-results", "bdd");
-const BDD_FEATURES = process.env.BDD_FEATURES
+const selectedFeatures: string[] | undefined = process.env.BDD_FEATURES
     ? JSON.parse(process.env.BDD_FEATURES)
-    : [
+    : undefined;
+const authFeature = "tests/bdd/features/auth/";
+const orgFeature = "tests/bdd/features/organization-management/";
+const authFeatures = selectedFeatures?.filter((file) => file.startsWith(authFeature)) ?? [`${authFeature}**/*.feature`];
+const orgFeatures = selectedFeatures?.filter((file) => file.startsWith(orgFeature)) ?? [`${orgFeature}**/*.feature`];
+const BDD_FEATURES = selectedFeatures?.filter((file) => !file.startsWith(authFeature) && !file.startsWith(orgFeature))
+    ?? [
         "tests/bdd/features/_components/**/*.feature",
         "tests/bdd/features/user-management/**/*.feature",
         "tests/bdd/features/iam/**/*.feature",
@@ -123,18 +129,18 @@ export default defineConfig({
         },
 
         // ── 2. Auth BDD — clean browser context (no storageState) ───────────────────
-        {
+        ...(authFeatures.length ? [{
             ...defineBddProject({
                 name: "bdd-chromium",
                 ...(preflightDir ? { outputDir: path.join(preflightDir, "bdd-chromium") } : {}),
-                features: "tests/bdd/features/auth/**/*.feature",
+                features: authFeatures,
                 steps: BDD_STEPS,
             }),
             use: { ...devices["Desktop Chrome"], viewport: EVIDENCE_SIZE },
-        },
+        }] : []),
 
         // ── 3. Authenticated BDD — reuse saved session via storageState ─────────────
-        {
+        ...(BDD_FEATURES.length ? [{
             ...defineBddProject({
                 name: "bdd-chromium-authenticated",
                 ...(preflightDir ? { outputDir: path.join(preflightDir, "bdd-chromium-authenticated") } : {}),
@@ -150,17 +156,17 @@ export default defineConfig({
                 storageState: AUTH_FILE,
             },
             dependencies: STORAGE_STATE_FILE ? [] : ["setup"],
-        },
+        }] : []),
 
         // ── 4. Organization Management (dedicated) ──────────────────────────────
         //     Heavy list/detail/tab flows (e.g. 11 entity-detail tab examples) blow past
         //     the 180s default. Give this module a generous per-test ceiling + slower
         //     action/navigation timeouts so genuine slowness doesn't fail the run.
-        {
+        ...(orgFeatures.length ? [{
             ...defineBddProject({
                 name: "bdd-chromium-org",
                 ...(preflightDir ? { outputDir: path.join(preflightDir, "bdd-chromium-org") } : {}),
-                features: ["tests/bdd/features/organization-management/**/*.feature"],
+                features: orgFeatures,
                 steps: BDD_STEPS,
             }),
             timeout: 600_000,
@@ -172,6 +178,6 @@ export default defineConfig({
                 navigationTimeout: process.env.CI ? 90_000 : 60_000,
             },
             dependencies: STORAGE_STATE_FILE ? [] : ["setup"],
-        },
+        }] : []),
     ],
 });

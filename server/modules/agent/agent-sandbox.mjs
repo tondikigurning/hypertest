@@ -11,10 +11,9 @@ import { draftArtifactPath } from "./draft-artifacts.mjs";
 const execFileAsync = promisify(execFile);
 const root = resolve(import.meta.dirname, "../../../");
 const agentWorkspaces = join(root, ".cache", "automation-agent", "workspaces");
-const dockerfile = join(root, "server/modules/agent/agent-sandbox.Dockerfile");
+const dockerfilePath = "server/modules/agent/agent-sandbox.Dockerfile";
 const sandboxSources = [
-  ["e2e/scripts/preflight.mjs", join(root, "e2e/scripts/preflight.mjs")],
-  ["server/modules/agent/agent-sandbox.Dockerfile", dockerfile],
+  [dockerfilePath, join(root, dockerfilePath)],
   ["e2e/scripts/preflight.mjs", join(root, "e2e/scripts/preflight.mjs")],
   ["server/modules/agent/agent-sandbox-runner.mjs", join(root, "server/modules/agent/agent-sandbox-runner.mjs")],
   ["server/modules/agent/agent-egress-proxy.mjs", join(root, "server/modules/agent/agent-egress-proxy.mjs")],
@@ -24,6 +23,8 @@ const sandboxSources = [
   ],
   ["server/modules/agent/draft-run.mjs", join(root, "server/modules/agent/draft-run.mjs")],
   ["server/modules/runs/local-run-service.mjs", join(root, "server/modules/runs/local-run-service.mjs")],
+  ["server/modules/runs/playwright-reporter.mjs", join(root, "server/modules/runs/playwright-reporter.mjs")],
+  ["server/modules/runs/run-selection.mjs", join(root, "server/modules/runs/run-selection.mjs")],
 ];
 const maxBuildMs = 15 * 60 * 1000;
 const maxSnapshotBytes = 512 * 1024 * 1024;
@@ -57,6 +58,52 @@ function normalizeDockerPath(path) {
   return path.replaceAll("\\", "/");
 }
 
+function sandboxUser() {
+  const uid = process.env.QREX_SANDBOX_UID;
+  const gid = process.env.QREX_SANDBOX_GID;
+  if ((uid || gid) && (!/^[1-9]\d*$/.test(uid || "") || !/^[1-9]\d*$/.test(gid || "")))
+    throw new Error("The sandbox user and group must both be positive numeric IDs.");
+  return {
+    userArgs: uid ? ["--user", `${uid}:${gid}`] : [],
+    tmpfsIdentity: uid ? `,uid=${uid},gid=${gid},mode=0700` : "",
+  };
+}
+
+function stripAnsiEscapeCodes(value) {
+  let output = "";
+  for (let index = 0; index < value.length; index += 1) {
+    if (value.charCodeAt(index) !== 27 || value[index + 1] !== "[") {
+      output += value[index];
+      continue;
+    }
+    index += 2;
+    while (index < value.length && !(value.charCodeAt(index) >= 0x40 && value.charCodeAt(index) <= 0x7e)) index += 1;
+  }
+  return output;
+}
+
+function dockerDiagnostic(cause) {
+  const output = stripAnsiEscapeCodes(String(cause.stderr || cause.stdout || ""))
+    .replaceAll(/https?:\/\/[^\s"'<>]+/g, (value) => {
+      try {
+        const url = new URL(value);
+        return `${url.protocol}//${url.host}${url.pathname}`;
+      } catch {
+        return "[redacted URL]";
+      }
+    })
+    .trim();
+  const tail = output.slice(-1800);
+  const status = Number.isInteger(cause.code)
+    ? `exit code ${cause.code}`
+    : cause.signal
+      ? `signal ${cause.signal}`
+      : cause.killed
+        ? "timed out"
+        : "process error";
+  return { status, tail };
+}
+
 async function docker(args, timeout = 30000, signal) {
   if (signal?.aborted) throw new Error("The isolated draft run was cancelled.");
   try {
@@ -68,12 +115,17 @@ async function docker(args, timeout = 30000, signal) {
       maxBuffer: 8 * 1024 * 1024,
     });
   } catch (cause) {
-    throw new Error(
-      args[0] === "info"
-        ? cause.killed
+    if (args[0] === "info")
+      throw new Error(
+        cause.killed
           ? "Docker did not respond in time. Check Docker Desktop and its Linux container engine, then retry."
-          : "Docker is unavailable. Start Docker Desktop with Linux containers, then retry."
-        : "The Docker sandbox command failed. Check container resources and registry access.",
+          : "Docker is unavailable. Start Docker Desktop with Linux containers, then retry.",
+        { cause },
+      );
+    const { status, tail } = dockerDiagnostic(cause);
+    const operation = args.slice(0, 2).join(" ");
+    throw new Error(
+      `Docker ${operation} failed (${status}).${tail ? ` Recent Docker output: ${tail}` : " Docker returned no diagnostic output."}`,
       { cause },
     );
   }
@@ -86,6 +138,7 @@ async function buildSandboxImage(baseCommit, image, signal) {
   const verifiedRelative = relative(resolve(tmpdir()), resolve(tempRoot));
   const safeToRemove = Boolean(verifiedRelative && !verifiedRelative.startsWith("..") && !isAbsolute(verifiedRelative));
   if (!safeToRemove) throw new Error("The temporary sandbox build context is outside the system temp directory.");
+  let phase = "preparing the build context";
   try {
     await mkdir(context);
     await execFileAsync("git", ["archive", "--format=tar", "--output", archive, baseCommit], {
@@ -107,11 +160,8 @@ async function buildSandboxImage(baseCommit, image, signal) {
       await copyFile(sourcePath, destination);
     }
     await writeFile(join(context, ".dockerignore"), dockerIgnore, { encoding: "utf8", mode: 0o600 });
-    await docker(
-      ["build", "--file", join(context, ...sandboxSources[0][0].split("/")), "--tag", image, context],
-      maxBuildMs,
-      signal,
-    );
+    phase = "building the Docker image";
+    await docker(["build", "--file", join(context, dockerfilePath), "--tag", image, context], maxBuildMs, signal);
   } catch (cause) {
     if (signal?.aborted) throw new Error("The isolated draft run was cancelled.", { cause });
     if (
@@ -119,10 +169,22 @@ async function buildSandboxImage(baseCommit, image, signal) {
       (cause.message.startsWith("Docker is unavailable") || cause.message.startsWith("Docker did not respond"))
     )
       throw cause;
-    throw new Error(
-      "Could not build the isolated sandbox image. Check Docker Desktop, network access and available disk space, then retry.",
-      { cause },
-    );
+    const processError = cause.cause ?? cause;
+    const stderr = processError.stderr || "";
+    const detail = /dockerfile parse error|failed to read dockerfile/i.test(stderr)
+      ? "Docker could not read or parse the sandbox Dockerfile."
+      : /no space left on device/i.test(stderr)
+        ? "Docker reported insufficient disk space."
+        : /exec format error/i.test(stderr)
+          ? "The Docker engine could not execute the image binaries. Check platform compatibility and emulation."
+          : /cannot connect to the docker daemon|error during connect/i.test(stderr)
+            ? "The Docker daemon is unreachable."
+            : processError.killed
+              ? "The operation timed out."
+              : "Docker reported a build failure.";
+    const { status, tail } = dockerDiagnostic(processError);
+    const diagnostic = tail ? ` Docker build details (${status}): ${tail}` : "";
+    throw new Error(`Could not build the isolated sandbox image while ${phase}. ${detail}${diagnostic}`, { cause });
   } finally {
     if (safeToRemove) await rm(tempRoot, { recursive: true, force: true });
   }
@@ -208,7 +270,7 @@ function publicRun(run) {
     target: run.target,
     stage: run.stage,
     executionDone: Boolean(run.executionDone),
-    done: run.done,
+    done: Boolean(run.done && run.processExited),
     error: run.error,
     status: run.status,
     timedOut: Boolean(run.timedOut),
@@ -282,11 +344,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
   const digest = await sandboxImageKey(baseCommit);
   const image = `hypertest-agent-sandbox:${digest.slice(0, 16)}`;
   const targetPort = Number(targetUrl.port || (targetUrl.protocol === "https:" ? 443 : 80));
-  const sandboxUid = process.env.QREX_SANDBOX_UID;
-  const sandboxGid = process.env.QREX_SANDBOX_GID;
-  if ((sandboxUid || sandboxGid) && (!/^[1-9]\d*$/.test(sandboxUid || "") || !/^[1-9]\d*$/.test(sandboxGid || "")))
-    throw new Error("The sandbox user and group must both be positive numeric IDs.");
-  const sandboxIdentity = sandboxUid ? `uid=${sandboxUid},gid=${sandboxGid},mode=0700` : "";
+  const { userArgs, tmpfsIdentity } = sandboxUser();
   const artifactRoot = await mkdtemp(join(tmpdir(), "automation-agent-draft-run-"));
   await mkdir(join(artifactRoot, "tmp"));
   let networkCreated = false;
@@ -354,6 +412,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
     status: "running",
     error: undefined,
     timedOut: false,
+    processExited: false,
   };
   let child;
   let output = "";
@@ -408,13 +467,13 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       "--read-only",
       "--cap-drop=ALL",
       "--security-opt=no-new-privileges",
-      ...(sandboxUid ? ["--user", `${sandboxUid}:${sandboxGid}`] : []),
+      ...userArgs,
       "--tmpfs",
-      `/tmp:rw,nosuid,nodev,size=512m${sandboxIdentity ? `,${sandboxIdentity}` : ""}`,
+      `/tmp:rw,nosuid,nodev,size=512m${tmpfsIdentity}`,
       "--mount",
       `type=bind,source=${normalizeDockerPath(join(artifactRoot, "draft"))},target=/snapshot,readonly`,
       "--tmpfs",
-      `/draft:rw,nosuid,nodev,size=1g${sandboxIdentity ? `,${sandboxIdentity}` : ""}`,
+      `/draft:rw,nosuid,nodev,size=1g${tmpfsIdentity}`,
       "--mount",
       `type=bind,source=${normalizeDockerPath(join(artifactRoot, "tmp"))},target=/run-data`,
       "--env",
@@ -464,6 +523,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
         run.error = "Docker could not start the isolated test runner.";
         run.status = "unavailable";
         run.done = true;
+        run.processExited = true;
         void cleanup();
         resolveExit();
       });
@@ -479,10 +539,15 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
         }
         if (code !== 0 && !run.error) run.error = "The isolated test runner stopped unexpectedly.";
         if (!run.done) {
-          run.done = true;
           run.status = code === 0 ? run.status : "unavailable";
           if (code !== 0) run.stage = "finished without a verified result";
         }
+        run.done = true;
+        run.processExited = true;
+        if (run.timedOut) run.status = "timed out";
+        run.tests = (run.tests || []).map((test) =>
+          test.status === "running" || test.status === "pending" ? { ...test, status: "interrupted" } : test,
+        );
         void cleanup();
         resolveExit();
       });
@@ -502,6 +567,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       run.error = "Docker could not start the isolated test runner.";
       run.status = "unavailable";
       run.done = true;
+      run.processExited = true;
       void cleanup();
       resolveExit();
     }
@@ -509,7 +575,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
 
   return {
     publicRun: () => publicRun(run),
-    active: () => !run.done,
+    active: () => !run.processExited,
     matches: (id) => id === run.id,
     liveFrame: events.liveFrame,
     outputPath: () => join(artifactRunDirectory() || join(artifactRoot, "tmp"), "output"),
@@ -522,7 +588,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       return path ? { ...attachment, path } : undefined;
     },
     async cancel() {
-      if (run.done) return publicRun(run);
+      if (run.processExited) return publicRun(run);
       run.cancelRequested = true;
       run.stage = "stopping isolated test runner";
       await docker(["stop", "--time", "5", containerName], 15000).catch(() => {});
@@ -534,7 +600,7 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
       return publicRun(run);
     },
     async dispose() {
-      if (!run.done) throw new Error("Wait for the isolated draft run to finish.");
+      if (!run.processExited) throw new Error("Wait for the isolated draft run to finish.");
       await processExited;
       await cleanup();
       const artifactRelative = relative(resolve(tmpdir()), resolve(artifactRoot));
@@ -553,12 +619,14 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
 /** Run fixed, credential-free checks against a private draft snapshot. */
 export async function checkIsolatedDraft({ workspace, baseCommit, ids, signal }) {
   await assertDependencyManifestsUnchanged(workspace, baseCommit);
+  const { userArgs, tmpfsIdentity } = sandboxUser();
   const digest = await sandboxImageKey(baseCommit);
   const image = `hypertest-agent-sandbox:${digest.slice(0, 16)}`;
   const snapshot = await mkdtemp(join(tmpdir(), "automation-agent-preflight-"));
   const container = `automation-agent-preflight-${randomUUID()}`;
   try {
     await createSandboxWorkspaceSnapshot(workspace, snapshot);
+    await docker(["info", "--format", "{{.ServerVersion}}"], 15000, signal);
     await docker(["image", "inspect", image], 30000, signal).catch(() => buildSandboxImage(baseCommit, image, signal));
     const result = await docker(
       [
@@ -573,10 +641,11 @@ export async function checkIsolatedDraft({ workspace, baseCommit, ids, signal })
         "--pids-limit=128",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
+        ...userArgs,
         "--tmpfs",
-        "/tmp:rw,nosuid,nodev,size=512m",
+        `/tmp:rw,nosuid,nodev,size=512m${tmpfsIdentity}`,
         "--tmpfs",
-        "/draft:rw,nosuid,nodev,size=1g",
+        `/draft:rw,nosuid,nodev,size=1g${tmpfsIdentity}`,
         "--mount",
         `type=bind,source=${normalizeDockerPath(snapshot)},target=/snapshot,readonly`,
         "--env",
@@ -590,7 +659,7 @@ export async function checkIsolatedDraft({ workspace, baseCommit, ids, signal })
       120000,
       signal,
     );
-    return result.stdout.slice(-6000);
+    return JSON.parse(result.stdout);
   } finally {
     await docker(["rm", "--force", container], 10000).catch(() => {});
     await rm(snapshot, { recursive: true, force: true });

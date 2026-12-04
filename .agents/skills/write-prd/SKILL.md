@@ -24,6 +24,8 @@ Apply the shared contract's **Check for questions** to purpose, journeys/priorit
 
 Completion: owning menu, mode, available artifacts and precise evidence gaps are known. Recover missing notes from accessible chat/code before reopening a browser.
 
+Verify ownership from product navigation and the business outcome. An entity-detail tab or direct URL can be a child of an existing menu. A baseline tab-visibility assertion identifies the entry point, while the owning PRD covers the business behavior. Capture the ownership evidence before allocating a new menu identifier.
+
 ## 2. Fill evidence gaps
 
 Start with the requested journeys and reusable observations. Investigate only gaps that could change a requirement, a consequential outcome, or the first implementation path. Record other in-scope outcomes and unresolved evidence as gaps with next actions. A user report remains attributed and a form alone does not verify a saved outcome.

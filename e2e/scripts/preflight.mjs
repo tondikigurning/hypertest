@@ -48,7 +48,9 @@ const env = {
   BDD_PREFLIGHT_DIR: output,
   SELECTED_ENV: "preflight",
   OUTPUT_DIR: join(output, "results"),
-  BDD_FEATURES: "",
+  BDD_FEATURES: expected.length
+    ? JSON.stringify([...new Set(expected.map(({ file }) => `tests/bdd/features/${file}`))])
+    : "",
   EVENTS_FILE: "",
   STORAGE_STATE: "",
   SETUP_AUTH_FILE: "",
@@ -94,11 +96,18 @@ try {
     const expectedPath = "/tests/bdd/features/" + file + ".spec.js";
     const instances = matches.flatMap((spec) => spec.tests
       .filter(({ projectName }) => !project.length || projectName === "bdd-chromium-org")
-      .map(({ projectName }) => ({ title: spec.title, project: projectName })));
+      .map(({ projectName }) => ({
+        title: spec.title,
+        project: projectName,
+        file: spec.file.replaceAll("\\", "/").split("/tests/bdd/features/").pop(),
+        line: spec.line,
+      })));
     const wrongPath = matches.some((spec) => !("/" + spec.file.replaceAll("\\", "/")).endsWith(expectedPath));
     if (wrongPath || instances.length !== count || new Set(instances.map((instance) => instance.project)).size !== 1) {
       throw new Error("Collection mismatch for " + id + " at " + file + ":" + line +
-        ". Expected " + count + " instances in one project, found " + instances.length + ".");
+        ". Expected " + count + " instances in one project, found " + instances.length +
+        ". Collection details: " + JSON.stringify(instances.slice(0, 10)) +
+        (instances.length > 10 ? " (first 10 shown)" : ""));
     }
     console.log(JSON.stringify({ id, file, line, instances }));
   }
