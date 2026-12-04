@@ -80,19 +80,21 @@ try {
   const config = "--config=playwright.bdd.config.ts";
   run("BDD generation", join(dirname(require.resolve("playwright-bdd")), "cli", "index.js"), [config]);
   const grep = ids.length ? ["--grep", "(?:^|\\s)@(?:" + ids.join("|") + ")(?=\\s|$)"] : [];
+  const project = expected.length && expected.every(({ file }) => file.startsWith("organization-management/"))
+    ? ["--project=bdd-chromium-org"]
+    : [];
   const report = JSON.parse(run("Playwright collection", require.resolve("@playwright/test/cli"), [
-    "test", config, "--list", "--no-deps", "--reporter=json", ...grep,
+    "test", config, "--list", "--no-deps", "--reporter=json", ...project, ...grep,
   ], true));
   const specs = (suites) => suites.flatMap((suite) => [...(suite.specs ?? []), ...specs(suite.suites ?? [])]);
-  const collected = specs(report.suites).filter((spec) => spec.tags?.some((tag) => /_E2E_\d+$/.test(tag)));
+  const collected = specs(report.suites).filter((spec) => spec.tags?.some((tag) => /_E2E_\d+$/.test(tag)) && (!project.length || spec.tests.some(({ projectName }) => projectName === "bdd-chromium-org")));
   if (!collected.length) throw new Error("Playwright collected no tagged scenarios.");
   for (const { id, file, line, count } of expected) {
     const matches = collected.filter((spec) => spec.tags.some((tag) => tag.replace(/^@/, "") === id));
     const expectedPath = "/tests/bdd/features/" + file + ".spec.js";
-    const instances = matches.flatMap((spec) => spec.tests.map(({ projectName }) => ({
-      title: spec.title,
-      project: projectName,
-    })));
+    const instances = matches.flatMap((spec) => spec.tests
+      .filter(({ projectName }) => !project.length || projectName === "bdd-chromium-org")
+      .map(({ projectName }) => ({ title: spec.title, project: projectName })));
     const wrongPath = matches.some((spec) => !("/" + spec.file.replaceAll("\\", "/")).endsWith(expectedPath));
     if (wrongPath || instances.length !== count || new Set(instances.map((instance) => instance.project)).size !== 1) {
       throw new Error("Collection mismatch for " + id + " at " + file + ":" + line +

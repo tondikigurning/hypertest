@@ -22,6 +22,7 @@ import { WorkOrdersPage } from "../pages/workforce-management/WorkOrdersPage";
 import { OrganizationsPage } from "../pages/organization-management/OrganizationsPage";
 import { EntitiesPage } from "../pages/organization-management/EntitiesPage";
 import { EntityDetailPage } from "../pages/organization-management/EntityDetailPage";
+import { MessagingTemplateManagementPage } from "../pages/organization-management/MessagingTemplateManagementPage";
 import { ProfanityPage } from "../pages/system-settings/ProfanityPage";
 import { MessageTemplatesPage } from "../pages/system-settings/MessageTemplatesPage";
 import { ReportTemplatesPage } from "../pages/reports/ReportTemplatesPage";
@@ -51,6 +52,7 @@ type BddFixtures = {
     organizationsPage: OrganizationsPage;
     entitiesPage: EntitiesPage;
     entityDetailPage: EntityDetailPage;
+    messagingTemplateManagementPage: MessagingTemplateManagementPage;
     profanityPage: ProfanityPage;
     messageTemplatesPage: MessageTemplatesPage;
     reportTemplatesPage: ReportTemplatesPage;
@@ -179,6 +181,10 @@ export const test = base.extend<BddFixtures>({
     },
     entityDetailPage: async ({ page }, use) => {
         await use(new EntityDetailPage(page));
+    },
+    messagingTemplateManagementPage: async ({ page }, use) => {
+        const templates = new MessagingTemplateManagementPage(page);
+        try { await use(templates); } finally { await templates.cleanupOwned(); }
     },
     reportTemplatesPage: async ({ page }, use) => {
         await use(new ReportTemplatesPage(page));
