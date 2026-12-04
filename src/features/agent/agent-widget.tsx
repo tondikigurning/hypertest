@@ -1655,7 +1655,24 @@ export function AgentWidget({
                   ))
                 ),
               )}
+              {session?.syncConflicts?.length ? (
+                <section className="agent-message agent-sync-conflicts" role="alert">
+                  <strong>Resolve the merge conflict first</strong>
+                  <p>
+                    Ask Q-Rex in chat to resolve the listed files. Review and approve scenario changes after the
+                    workspace is synchronized.
+                  </p>
+                  <ul>
+                    {session.syncConflicts.map((file) => (
+                      <li key={file}>
+                        <code>{file}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
               {scenarioReview?.hasChanges &&
+                !session?.syncConflicts?.length &&
                 !scenarioReview.approved &&
                 !session?.allowAll &&
                 !session?.busy &&
@@ -1859,7 +1876,7 @@ export function AgentWidget({
                   </ul>
                 </div>
               )}
-              {canShowReview && scenarioReview?.hasChanges && (
+              {canShowReview && scenarioReview?.hasChanges && !session?.syncConflicts?.length && (
                 <div className="agent-review-section agent-scenario-review">
                   <h3>Scenario approval</h3>
                   {session?.allowAll ? (

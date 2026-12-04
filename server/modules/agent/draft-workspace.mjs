@@ -218,6 +218,8 @@ export function draftMergeInProgress(workspace) {
 
 export async function refreshDraftForTurn({ workspace, baseCommit, baseBranch, branch }) {
   workspace = validateWorktreePath(workspace);
+  if (await mergeIsInProgress(workspace))
+    return { baseCommit, baseBranch, branch, updated: false, sourceChanged: true };
   const currentBranch = (await git(["branch", "--show-current"])).stdout.trim();
   if (!currentBranch) throw new Error("The workspace needs a local branch checked out before Q-Rex can continue.");
   const target = await resolveTarget(currentBranch, { refresh: false });
@@ -225,8 +227,6 @@ export async function refreshDraftForTurn({ workspace, baseCommit, baseBranch, b
     return { baseCommit, baseBranch: currentBranch, branch, updated: currentBranch !== baseBranch };
   const head = (await git(["rev-parse", "HEAD"], workspace)).stdout.trim();
   const status = await git(["status", "--porcelain", "--untracked-files=normal"], workspace);
-  if (await mergeIsInProgress(workspace))
-    throw new Error("The workspace has an unfinished merge. Resolve it before continuing.");
   if (head !== baseCommit || status.stdout.trim())
     return { baseCommit, baseBranch, branch, updated: false, sourceChanged: true };
   try {
