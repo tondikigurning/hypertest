@@ -23,7 +23,7 @@ RUN pnpm --filter @hyperscal/icons gen && \
 FROM base AS runner
 ENV NODE_ENV=production \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git && rm -rf /var/lib/apt/lists/*
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=dependencies --chown=node:node /app/ /app/
 RUN pnpm --filter e2e exec playwright install --with-deps chromium && \
