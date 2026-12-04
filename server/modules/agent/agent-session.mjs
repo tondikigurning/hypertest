@@ -1260,7 +1260,9 @@ export function createSession({
         await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: workspace, timeout: 30000 })
       ).stdout.trim();
       syncConflicts = mergeState.conflicts;
-      if (mergeState.status !== "current" || mergeState.baseCommit !== baseCommit) approvedScenarioDigest = undefined;
+      const currentScenarioDigest = (await scenarioChanges(workspace, baseCommit)).scenarioDigest;
+      if (approvedScenarioDigest && currentScenarioDigest !== approvedScenarioDigest)
+        approvedScenarioDigest = undefined;
       if (mergeState.status === "conflicts") {
         save();
         return mergeState;
@@ -1289,7 +1291,9 @@ export function createSession({
         await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: workspace, timeout: 30000 })
       ).stdout.trim();
       syncConflicts = result.conflicts;
-      if (result.status !== "current" || previousBaseCommit !== baseCommit) approvedScenarioDigest = undefined;
+      const currentScenarioDigest = (await scenarioChanges(workspace, baseCommit)).scenarioDigest;
+      if (approvedScenarioDigest && currentScenarioDigest !== approvedScenarioDigest)
+        approvedScenarioDigest = undefined;
       save();
     } finally {
       committing = false;
