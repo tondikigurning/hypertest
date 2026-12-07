@@ -56,8 +56,15 @@ test("parent filtering includes descendants, child filtering excludes siblings, 
   const filters = { status: "all", tag: "all", search: "" };
   assert.deepEqual(filterScenarios(scenarios, { ...filters, scopePath: "case-management/cases" }), scenarios.slice(0, 2));
   assert.deepEqual(filterScenarios(scenarios, { ...filters, scopePath: "case-management/cases/integration" }), [scenarios[1]]);
-  assert.deepEqual(filterScenarios(scenarios, { ...filters, search: "integration" }), [scenarios[1], scenarios[3]]);
-  assert.deepEqual(filterScenarios(scenarios, { ...filters, search: "case-management/cases/integration" }), [scenarios[1]]);
+  assert.deepEqual(filterScenarios(scenarios, { ...filters, search: "integration" }), []);
+  assert.deepEqual(
+    filterScenarios(scenarios, {
+      ...filters,
+      scopePath: "case-management/cases/integration",
+      search: "integration",
+    }),
+    [scenarios[1]],
+  );
   assert.deepEqual(filterScenarios(scenarios, filters), []);
   assert.equal(groupFlows(scenarios).length, 4, "same flow names retain separate file identities");
 });

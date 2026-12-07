@@ -388,7 +388,7 @@ export function App() {
                     </h2>
                     <p aria-live="polite">
                       {search.trim()
-                        ? `${filtered.length} ${filtered.length === 1 ? "scenario" : "scenarios"} found across all features`
+                        ? `${filtered.length} ${filtered.length === 1 ? "scenario" : "scenarios"} found in this feature`
                         : selectedGroup
                           ? `${filtered.length} of ${featureCount} ${featureCount === 1 ? "scenario" : "scenarios"} shown`
                           : routeModule && routeMenu
@@ -451,7 +451,7 @@ export function App() {
                     <TextInput
                       id="scenario-search"
                       aria-label="Search scenarios"
-                      placeholder="Search all scenarios"
+                      placeholder="Search this feature"
                       value={search}
                       onValueChange={(value) => updateFilter("search", value)}
                     />

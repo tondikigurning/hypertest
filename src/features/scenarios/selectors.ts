@@ -106,7 +106,7 @@ export function filterScenarios(scenarios: Array<Scenario>, filters: ScenarioFil
   const search = filters.search.trim().toLowerCase();
   return scenarios.filter(
     (scenario) =>
-      (search ? true : Boolean(filters.scopePath && isScenarioInScope(scenario.file, filters.scopePath))) &&
+      Boolean(filters.scopePath && isScenarioInScope(scenario.file, filters.scopePath)) &&
       (filters.status === "all" || (scenario.status?.trim() || "Not run") === filters.status) &&
       (filters.tag === "all" || scenarioTagLabels(scenario).includes(filters.tag)) &&
       `${scenario.id} ${scenario.title} ${scenario.feature} ${scenario.module} ${scenario.file} ${label(scenario.file)} ${scenario.flow} ${scenario.catalogTags.join(" ")} ${scenario.tags.join(" ")}`
