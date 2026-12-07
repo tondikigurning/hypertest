@@ -33,6 +33,10 @@ export const scenarioCatalog = pgTable(
   ],
 );
 
+export const scenarioAppBugs = pgTable("automation_scenario_app_bugs", {
+  scenarioId: text("scenario_id").primaryKey(),
+});
+
 export const latestResults = pgTable(
   "automation_latest_results",
   {

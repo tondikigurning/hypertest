@@ -147,6 +147,7 @@ export function App() {
     scenarios: officialScenarios,
     error,
     loading,
+    setAppBug,
   } = useScenarioCatalog(activeRun?.done ? activeRun.id : undefined, environment);
   const { scenarios, draftError } = useDraftScenarios(officialScenarios);
   useEffect(() => {
@@ -581,6 +582,8 @@ export function App() {
               references={references}
               onClose={() => setSelected(undefined)}
               onOpenReference={openReference}
+              canFlagAppBug={user.role === "engineer"}
+              onSetAppBug={setAppBug}
             />
           </div>
           {isPrdView && routeModule && routeMenu && (

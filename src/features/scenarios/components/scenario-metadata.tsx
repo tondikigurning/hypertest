@@ -16,11 +16,11 @@ export function ScenarioMetadata({ scenario }: { scenario: Scenario }) {
           },
         ]
       : []),
-    ...scenario.catalogTags.map((tag) => ({ text: label(tag), tone: "suite" })),
+    ...scenario.catalogTags.filter((tag) => tag !== "fixme").map((tag) => ({ text: label(tag), tone: "suite" })),
     ...(scenario.type ? [{ text: label(scenario.type), tone: "neutral" }] : []),
     ...(scenario.tags.includes("@mock") ? [{ text: "Mock", tone: "neutral" }] : []),
     ...(scenario.tags.includes("@quarantine") ? [{ text: "Quarantined", tone: "attention" }] : []),
-    ...(scenario.tags.includes("@fixme") ? [{ text: "Fixme", tone: "attention" }] : []),
+    ...(scenario.appBug ? [{ text: "Fixme · App bug", tone: "app-bug" }] : []),
     ...visibleTags.map((tag) => ({ text: label(tag.slice(1)), tone: "neutral" })),
   ];
   return (

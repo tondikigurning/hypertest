@@ -13,7 +13,7 @@ import { collectFeatureScenarioMap } from "./feature-catalog.js";
 const ID_RE = /^[A-Z]{2,4}_[A-Z0-9_]+_E2E_\d{3,4}$/;
 
 /** Purpose tags that are forwarded as-is into ScenarioMeta.tags. */
-const PURPOSE_TAGS = new Set(["smoke", "regression", "quarantine", "fixme"]);
+const PURPOSE_TAGS = new Set(["smoke", "regression", "quarantine"]);
 
 /**
  * Playwright reporter adapter for the Hyperscal scenario contract.
@@ -99,9 +99,7 @@ export default class PlaywrightScenarioReporter implements Reporter {
       return;
     }
 
-    // Explicitly force 'skipped' if the scenario is tagged with @fixme,
-    // overriding Playwright's underlying test result status.
-    const status = allTags.includes("fixme") ? "skipped" : mapStatus(result.status);
+    const status = mapStatus(result.status);
 
     const scenarioResult: ScenarioResult = {
       meta,

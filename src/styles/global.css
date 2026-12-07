@@ -1018,6 +1018,24 @@ select:focus-visible {
   background: #fff6e7;
   border-color: #f8e6c6;
 }
+.scenario-badge.app-bug {
+  color: #8c1636;
+  background: #ffe7ed;
+  border-color: #eaa5b6;
+  font-weight: 700;
+}
+.app-bug-action {
+  margin-top: 10px;
+}
+.app-bug-action button {
+  cursor: pointer;
+}
+.app-bug-action button:disabled {
+  cursor: not-allowed;
+}
+.app-bug-action p {
+  font-size: 12px;
+}
 .scenario-badge.unavailable {
   color: #a14444;
   background: #fff0f0;

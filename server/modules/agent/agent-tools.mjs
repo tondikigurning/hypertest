@@ -119,6 +119,7 @@ export function createAgentTools({
   useSkill,
   prdStore,
   readBaselineFeature,
+  flagAppBug,
 }) {
   const pathSchema = z.object({ path: z.string().describe("Relative path inside this draft workspace.") });
   const agentTools = {
@@ -518,6 +519,20 @@ export function createAgentTools({
       },
     }),
   };
+  if (flagAppBug) {
+    agentTools.flag_app_bug = tool({
+      description:
+        "Mark a confirmed application defect on an existing uniquely identified catalog scenario. This updates database metadata, not the feature file or test result. Use only with evidence supporting the expected and actual behavior.",
+      inputSchema: z.object({
+        scenarioId: z.string().min(1).max(160),
+        file: z.string().min(1).max(512).describe("Exact source path relative to e2e/tests/bdd/features."),
+      }),
+      execute: async ({ scenarioId, file }) => {
+        await flagAppBug(scenarioId, file);
+        return { flagged: true, scenarioId, file };
+      },
+    });
+  }
   if (checkDraft) {
     agentTools.check_draft = tool({
       description:

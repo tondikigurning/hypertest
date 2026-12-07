@@ -19,7 +19,7 @@ These command steps apply to a terminal host with the checkout runner. Q-Rex can
 4. Inspect e2e/package.json and its runner script, then select only the authorized scenarios using supported options. pnpm test:bdd runs BDD generation and Playwright and may sync the catalog, import results and upload evidence when configured. Do not run BDD generation concurrently with the Hypertest local runner because generated files are shared.
 5. Inspect the selected count, failures, skips and generated output paths. A filtered run does not freshly verify scenarios it did not execute.
 
-The runner skips @quarantine scenarios unless RUN_QUARANTINE=1 is set. Inspect the active fixture and filters before interpreting a selection. Do not remove @fixme or quarantine tags to manufacture a pass.
+The runner skips @quarantine scenarios unless RUN_QUARANTINE=1 is set. The app bug flag is database metadata and is not added to feature files: scenarios still run and retain their actual Playwright outcome. Q-Rex uses `flag_app_bug`; use the UI when that tool is unavailable. Inspect the active fixture and filters before interpreting a selection; do not suppress assertions to manufacture a pass.
 
 ## Maintain scenarios and scenario metadata
 

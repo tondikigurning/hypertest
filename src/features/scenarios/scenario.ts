@@ -1,4 +1,6 @@
 export interface Scenario {
+  appBug?: boolean;
+  appBugEditable?: boolean;
   draft?: "added" | "changed" | "deleted";
   draftBefore?: { title: string; steps: Array<string>; background: Array<string> };
   key: string;
@@ -41,11 +43,11 @@ export const scenarioTagLabels = (scenario: Scenario) => {
       !["@smoke", "@regression", "@quarantine", "@fixme", "@mock"].includes(tag),
   );
   return [
-    ...scenario.catalogTags.map(label),
+    ...scenario.catalogTags.filter((tag) => tag !== "fixme").map(label),
     ...(scenario.type ? [label(scenario.type)] : []),
     ...(scenario.tags.includes("@mock") ? ["Mock"] : []),
     ...(scenario.tags.includes("@quarantine") ? ["Quarantined"] : []),
-    ...(scenario.tags.includes("@fixme") ? ["Fixme"] : []),
+    ...(scenario.appBug ? ["Fixme"] : []),
     ...visibleTags.map((tag) => label(tag.slice(1))),
   ];
 };

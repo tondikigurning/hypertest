@@ -100,7 +100,7 @@ Keep confirmed inventory and PRD/actual gaps in [.flows.md](../../write-e2e-scen
 | `approved` | Current scenario snapshot accepted under actual host mode |
 | `implemented` | Steps/bindings plus successful collection and types |
 | `verified` | Every required eligible instance passed on its first attempt against the applicable final code, data prerequisites and intended environment |
-| `fixme` | Product defect with real `@fixme @ref:<ticket>`, reported individually |
+| `fixme` | Confirmed product defect flagged in the database with `flag_app_bug` or the UI and reported individually; never add it to a feature file. Scenario runs normally and retains its actual result; add `@ref:<ticket>` when a ticket is created |
 | `legacy` | Pre-existing scenario awaiting coverage assessment |
 | `obsolete` | Retired journey with permanently reserved identity |
 

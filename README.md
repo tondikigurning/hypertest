@@ -4,6 +4,10 @@ This repository contains the local Hypertest preview and the BDD feature files a
 
 ## Start
 
+For direct BDD runs, set `E2E_ENTITY` and `E2E_MSP` in `e2e/.env.local` to the exact displayed names. The entity defaults to `Converge`; MSP-dependent selection requires `E2E_MSP`. In Hypertest, set the same values in the navbar's **Variables** panel for regular and isolated draft runs. A configured value that is unavailable must not silently fall back to another option.
+
+The Cases WFM endorsement scenario also requires `E2E_WFM_TEST_PHONE`, an authorized Philippine test number without the country code, in `e2e/.env.local` or the regular runner's Variables panel. It creates a persistent work order in the selected non-production environment.
+
 Use Node.js 22 or later and pnpm 11.1.3. From the repository root:
 
 ```powershell
@@ -16,6 +20,8 @@ pnpm dev
 ```
 
 PostgreSQL is required for API startup because the API syncs the scenario catalog and stores app data. Start Docker Desktop with Linux containers before running `docker compose up -d`. Open `http://localhost:3110/`. Vite and the API bind to loopback on ports 3110 and 3111. Keep the preview local.
+
+Engineers can flag a uniquely identified catalog scenario as an app bug in Scenario Details and clear the flag after verification. The Fixme badge appears in the list and details; the flag is shared database metadata and does not change the feature file, test execution, or test result. Q-Rex can flag an existing catalog scenario after confirming a product defect; draft-only or changed scenarios must first match the catalog. Apply migrations and restart the API to load this capability.
 
 The API does not restart automatically when server files change, so edits do not interrupt an active QA Agent turn. Restart `pnpm dev` manually to load server changes after the agent finishes. For API development, `pnpm dev:api:watch` opts into automatic restarts; those restarts interrupt active turns.
 

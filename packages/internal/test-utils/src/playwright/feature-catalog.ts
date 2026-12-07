@@ -4,7 +4,7 @@ import type { ScenarioMeta, ScenarioResult } from "../schema/types";
 import { validateMeta } from "../schema/validate";
 
 const ID_RE = /^[A-Z]{2,4}_[A-Z0-9_]+_E2E_\d{3,4}$/;
-const PURPOSE_TAGS = new Set(["smoke", "regression", "quarantine", "fixme"]);
+const PURPOSE_TAGS = new Set(["smoke", "regression", "quarantine"]);
 const VALID_TYPES: ReadonlyArray<ScenarioMeta["type"]> = ["positive", "negative", "ui-interaction", "edge-case"];
 const STEP_RE = /^(Given|When|Then|And|But)\s+(.+)$/;
 

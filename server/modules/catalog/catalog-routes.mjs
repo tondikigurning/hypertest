@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
-import { Router } from "express";
+import { json, Router } from "express";
+import { appBugService } from "./app-bug.mjs";
 import { getCatalog } from "./catalog-controller.mjs";
 import { automationCatalog } from "./scenario-catalog.mjs";
 
@@ -13,5 +14,15 @@ export function createCatalogRouter(getCatalogHandler = getCatalog) {
     }
   });
   router.get("/", getCatalogHandler);
+  router.put("/app-bug", json({ limit: "4kb" }), async (req, res, next) => {
+    try {
+      await appBugService.set(req.body?.scenarioId, req.body?.file, req.body?.flagged);
+      return res.json({ ok: true });
+    } catch (error) {
+      if (error.message.startsWith("Provide") || error.message.startsWith("Scenario identity"))
+        return res.status(400).json({ error: error.message });
+      return next(error);
+    }
+  });
   return router;
 }

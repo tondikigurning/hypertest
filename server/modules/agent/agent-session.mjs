@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { generateText, streamText } from "ai";
+import { appBugService } from "../catalog/app-bug.mjs";
+import { catalogStore } from "../catalog/catalog-store.mjs";
 import { automationCatalog, parseFeature } from "../catalog/scenario-catalog.mjs";
 import { getCurrentRunSnapshot } from "../runs/run-controller.mjs";
 import { resolveSelection } from "../runs/run-selection.mjs";
@@ -1109,7 +1111,12 @@ export function createSession({
         patch,
         scenarioId: input.scenarioId,
         target: environment.target,
-        variables: { E2E_USERNAME: variables.E2E_USERNAME, E2E_PASSWORD: variables.E2E_PASSWORD },
+        variables: {
+          E2E_USERNAME: variables.E2E_USERNAME,
+          E2E_PASSWORD: variables.E2E_PASSWORD,
+          E2E_ENTITY: variables.E2E_ENTITY,
+          E2E_MSP: variables.E2E_MSP,
+        },
         signal,
       });
       draftRunner = run;
@@ -1603,6 +1610,22 @@ export function createSession({
       };
       const agentTools = createAgentTools({
         workspace,
+        flagAppBug: async (scenarioId, file) => {
+          if (controller.signal.aborted || version !== resetVersion) throw new Error("Session stopped.");
+          const matches = automationCatalog(join(workspace, "e2e/tests/bdd/features")).filter(
+            (item) => item.id === scenarioId,
+          );
+          if (matches.length !== 1 || matches[0].file !== file)
+            throw new Error("The draft scenario identity is missing or ambiguous.");
+          const official = (await catalogStore.list()).filter((item) => item.id === scenarioId && item.file === file);
+          if (
+            official.length !== 1 ||
+            JSON.stringify([matches[0].title, matches[0].steps, matches[0].background]) !==
+              JSON.stringify([official[0].title, official[0].steps, official[0].background])
+          )
+            throw new Error("The draft scenario differs from the catalog. Report the defect for review instead.");
+          await appBugService.set(scenarioId, file, true);
+        },
         ...(refreshWorkspace ? { localCheckout: root } : {}),
         ...(prdStore
           ? {

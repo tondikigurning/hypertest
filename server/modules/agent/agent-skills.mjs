@@ -11,5 +11,6 @@ Q-Rex review decisions:
 - Use read_baseline_feature to establish unchanged committed scenario intent, including inherited context. An unavailable baseline does not establish eligibility.
 
 Q-Rex tools:
+- When evidence confirms an application bug, use flag_app_bug with the exact existing catalog scenario ID and source file. The flag is stored in the app database; do not add @fixme to feature files. Report the evidence and flag separately from test outcomes.
 - playwright_cli uses the managed browser and selected environment. Start from reusable evidence. Use current refs and generate-locator for missing locators. Keep separate data-safety approvals and use browser Variables for credentials.
 - In write-e2e-code use check_draft for offline types, bindings and collection against the draft. run_draft_scenario runs one uniquely identified scenario with E2E-owned data and separate data-safety approval. Results belong to the isolated draft snapshot. Treat failed or unavailable checks as such.`;

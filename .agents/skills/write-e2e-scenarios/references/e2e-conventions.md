@@ -123,7 +123,7 @@ Component masters, optional `@flow` (coverage only, not encoded in the ID):
 #   @type:positive              positive | negative | ui-interaction | edge-case
 #   @ref:TEN_COM_*_E2E_*        optional reusable component link
 #   @ref:HC-467                 optional issue link
-#   @fixme @ref:<JIRA-ID>       known product bug (always paired)
+#   App bug flag                database metadata; add @ref:<ticket> when filed
 # Data safety: use E2E-owned records; seed mutations require explicit scoped approval here.
 #   Explain upstream-only data dependencies before confirmation; restore and verify wherever possible.
 
@@ -143,6 +143,6 @@ Tag order: ID, cross-cutting (`@smoke`/`@regression`), `@mock`, `@quarantine`, `
 - `@production-restricted`: user-identified forbidden production mutation. Record the affected operation and restriction; exclude from production until an approved safe treatment exists. This tag alone has no runtime enforcement.
 - `@regression`: important non-smoke E2E scenarios, including applicable business validation, negative paths and bug guards. In a full pass, plan these alongside smoke using the [coverage checklist](scenario-coverage.md#choose-a-batch); smoke priority does not defer them by default. The tag does not by itself justify isolated component checks.
 - `@mock`: see the rule in `write-e2e-code/references/msw-mocking.md`.
-- `@fixme`: real application defect, paired with `@ref:<JIRA-ID>`. Playwright marks it skipped, so a normal run cannot demonstrate recovery. To verify a fix, temporarily run the specific scenario without the skip in a controlled local selection, restore the tag if it still fails, and clear it only after an observed pass; preserve review requirements for any scenario-intent change.
+- App bug (`Fixme`): confirmed application defect stored in the Hypertest database, never in the feature file. Q-Rex uses `flag_app_bug` for a unique existing catalog scenario; a terminal agent without that tool reports the finding for an engineer to flag in the UI. A ticket is not a prerequisite. Add `@ref:<JIRA-ID>` once a ticket exists, without inventing an ID. The flag does not skip or rewrite the test result. Keep the assertion that captures the defect. Clear the flag only after an observed pass; preserve review requirements for scenario-intent changes. A draft-only scenario cannot be flagged until it exists uniquely in the catalog.
 - `quarantine`: the E2E scenario is unreliable. The BDD fixture currently skips `@quarantine` unless `RUN_QUARANTINE=1` is set. Check the selected runner and CI job rather than assuming quarantine is non-blocking.
 - Never use `@fixme` and `quarantine` interchangeably.

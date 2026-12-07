@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { CloseButton } from "../../../components";
 import { EvidenceViewer } from "../../evidence/components/evidence-viewer";
 import { DraftRun } from "../../runs/components/draft-run";
@@ -22,13 +22,19 @@ export function ScenarioDetails({
   references,
   onClose,
   onOpenReference,
+  canFlagAppBug,
+  onSetAppBug,
 }: {
   scenario?: Scenario;
   status?: string;
   references: Array<{ id: string; matches: Array<Scenario> }>;
   onClose: () => void;
   onOpenReference: (scenario: Scenario) => void;
+  canFlagAppBug: boolean;
+  onSetAppBug: (scenario: Scenario, flagged: boolean) => Promise<void>;
 }) {
+  const [flagBusy, setFlagBusy] = useState(false);
+  const [flagError, setFlagError] = useState("");
   return (
     <aside className="detail" aria-label="Scenario details">
       {scenario ? (
@@ -42,6 +48,29 @@ export function ScenarioDetails({
           <div className="detail-metadata">
             <ScenarioMetadata scenario={scenario} />
           </div>
+          {canFlagAppBug && !scenario.draft && (
+            <div className="app-bug-action">
+              <button
+                type="button"
+                disabled={!scenario.appBugEditable || flagBusy}
+                onClick={async () => {
+                  setFlagBusy(true);
+                  setFlagError("");
+                  try {
+                    await onSetAppBug(scenario, !scenario.appBug);
+                  } catch {
+                    setFlagError("Could not update the app bug flag. Refresh and try again.");
+                  } finally {
+                    setFlagBusy(false);
+                  }
+                }}
+              >
+                {scenario.appBug ? "Clear app bug flag" : "Flag app bug"}
+              </button>
+              {!scenario.appBugEditable && <p>Flagging requires a unique scenario ID.</p>}
+              {flagError && <p role="alert">{flagError}</p>}
+            </div>
+          )}
           <dl className="catalog-metadata">
             <div>
               <dt>Flow</dt>
