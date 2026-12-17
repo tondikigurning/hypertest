@@ -83,3 +83,35 @@ test("evidence viewer reads both current and legacy R2 prefixes", async (t) => {
     });
   }
 });
+
+test("step evidence uses one latest result even when upload failed", async () => {
+  const examples = [{ id: "one", title: "first", steps: [{ id: 1, title: "When it fails", status: "failed" }] }];
+  const handler = createEvidenceHandler({
+    catalog: async () => [scenario],
+    results: { list: async () => [{ scenarioId: scenario.id, runId: "new-run", uploadStatus: "failed", examples }] },
+    r2: () => {
+      throw new Error("Storage must not be needed");
+    },
+  });
+  const params = new URLSearchParams({ scenario: scenario.key, environment: "stt1", view: "steps" });
+  const request = {
+    method: "GET",
+    headers: { host: "127.0.0.1:3110" },
+    socket: { remoteAddress: "127.0.0.1" },
+    url: `/?${params}`,
+  };
+  const response = {
+    statusCode: 200,
+    setHeader() {},
+    end(body) {
+      this.body = body;
+    },
+  };
+  await handler(request, response);
+  assert.deepEqual(JSON.parse(response.body), {
+    runId: "new-run",
+    examples,
+    files: [],
+    error: "Evidence upload failed.",
+  });
+});

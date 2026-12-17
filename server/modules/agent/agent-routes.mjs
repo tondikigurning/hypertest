@@ -54,14 +54,14 @@ import { refreshPullRequests } from "./publish-draft.mjs";
 
 const sessions = new Map();
 const sessionsRoot = resolve(import.meta.dirname, "../../../.cache/automation-agent/users");
-const agentVariableNames = new Set(["E2E_USERNAME", "E2E_PASSWORD"]);
+const agentVariableNames = new Set(["E2E_USERNAME", "E2E_PASSWORD", "E2E_ENTITY", "E2E_MSP"]);
 
 function resolveAgentVariables(value) {
   if (value == null) return undefined;
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("Provide browser credentials through the Variables panel.");
   if (Object.keys(value).some((name) => !agentVariableNames.has(name)))
-    throw new Error("The agent accepts only E2E username and password from browser Variables.");
+    throw new Error("The agent accepts only supported E2E variables from browser Variables.");
   const variables = {};
   for (const name of agentVariableNames) {
     if (value[name] === undefined) continue;

@@ -1,17 +1,12 @@
 import { Icon } from "@hyperscal/icons";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { CloseButton, Modal, RetryButton, SectionEyebrow, Spinner } from "../../../components";
 import type { Run } from "../../runs/types";
 import { useRunEnvironment } from "../../runs/use-run-environment";
+import type { Scenario } from "../../scenarios/scenario";
+import { type EvidenceFile, organizeEvidence } from "../evidence-files";
 import { EvidenceNavigationButton } from "./evidence-navigation-button";
 
-interface EvidenceFile {
-  id: string;
-  name: string;
-  mimeType: string;
-  url?: string;
-  exampleTitle?: string;
-}
 type LoadState = "loading" | "ready" | "empty" | "error";
 
 function FileIcon({ mimeType }: { mimeType: string }) {
@@ -49,6 +44,7 @@ export function EvidenceViewer({
   const [files, setFiles] = useState<Array<EvidenceFile>>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [state, setState] = useState<LoadState>("loading");
+  const [storageError, setStorageError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -58,8 +54,25 @@ export function EvidenceViewer({
     const controller = new AbortController();
     setState("loading");
     setFiles([]);
+    setStorageError("");
     setSelectedIndex(0);
     const load = async () => {
+      const loadStored = async (): Promise<{ runId?: string; files: Array<EvidenceFile>; error?: string }> => {
+        if (!environment) return { files: [] };
+        const response = await fetch(`/api/evidence?${new URLSearchParams({ scenario, environment, view: "steps" })}`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!response.ok || !response.headers.get("content-type")?.includes("application/json"))
+          throw new Error("Evidence unavailable");
+        const data: {
+          runId?: string;
+          files: Array<EvidenceFile>;
+          examples: NonNullable<Scenario["examples"]>;
+          error?: string;
+        } = await response.json();
+        return { runId: data.runId, files: organizeEvidence(data.files, data.examples), error: data.error };
+      };
       let current: Run | null = null;
       try {
         const response = await fetch("/api/local/run", { signal: controller.signal, cache: "no-store" });
@@ -74,44 +87,54 @@ export function EvidenceViewer({
           current.evidenceUpload?.status === "uploaded" &&
           current.evidenceUpload.scenarioIds.includes(scenarioId),
       );
-      if (current?.target === target && current?.scenarioIds?.includes(scenarioId) && !evidenceUploadComplete) {
+      if (
+        current?.target === target &&
+        current?.scenarioIds?.includes(scenarioId) &&
+        !evidenceUploadComplete &&
+        !current.cancelRequested
+      ) {
         const runId = current.id;
+        if (current.done) {
+          try {
+            const stored = await loadStored();
+            if (stored.runId && stored.runId !== runId) return stored;
+          } catch (error) {
+            if (controller.signal.aborted) throw error;
+          }
+        }
         const tests = current.tests.filter((test) => test.scenarioId === scenarioId);
-        const localFiles = tests.flatMap((test, testIndex) =>
+        const localFiles: Array<EvidenceFile> = tests.flatMap((test) =>
           test.attachments.map((attachment) => ({
             id: `${test.testId}-${attachment.index}`,
-            name: `${tests.length > 1 ? `Example ${testIndex + 1} - ` : ""}${
-              attachment.contentType.startsWith("image/")
-                ? "Screenshot"
-                : attachment.contentType.startsWith("video/")
-                  ? "Video"
-                  : "File"
-            } ${attachment.index + 1}`,
+            name: attachment.name || `File ${attachment.index + 1}`,
             mimeType: attachment.contentType,
+            exampleId: test.testId,
             url: `/api/local/evidence?${new URLSearchParams({ run: runId, test: test.testId, index: String(attachment.index) })}`,
           })),
         );
-        if (localFiles.length) return localFiles;
-        return [];
+        const localExamples = tests.map((test) => ({
+          id: test.testId,
+          title: test.title,
+          steps: (test.bddStepIds
+            ? test.bddStepIds.flatMap((id) => test.steps.filter((step) => step.id === id))
+            : test.steps
+          ).map((step) => ({
+            ...step,
+            evidenceName: test.attachments.find((item) => item.stepId === step.id && item.name?.startsWith("bdd-step-"))
+              ?.name,
+          })),
+        }));
+        return { files: organizeEvidence(localFiles, localExamples) };
       }
-      if (!environment) return [];
-      const response = await fetch(`/api/evidence?${new URLSearchParams({ scenario, environment })}`, {
-        signal: controller.signal,
-        cache: "no-store",
-      });
-      if (!response.ok || !response.headers.get("content-type")?.includes("application/json"))
-        throw new Error("Evidence unavailable");
-      return response.json();
+      return loadStored();
     };
     load()
-      .then((data: Array<EvidenceFile>) => {
-        const sorted = [...data].sort(
-          (a, b) =>
-            Number(a.mimeType.startsWith("video/")) - Number(b.mimeType.startsWith("video/")) ||
-            a.name.localeCompare(b.name),
-        );
-        setFiles(sorted);
-        setState(sorted.length ? "ready" : "empty");
+      .then(({ files, error }) => {
+        setFiles(files);
+        setStorageError(error || "");
+        const failedIndex = files.findIndex((file) => file.failed);
+        if (failedIndex >= 0) setSelectedIndex(failedIndex);
+        setState(files.length ? "ready" : error ? "error" : "empty");
       })
       .catch((error) => {
         if (error.name !== "AbortError") setState("error");
@@ -124,6 +147,10 @@ export function EvidenceViewer({
     selected && (selected.url || `/api/evidence?${new URLSearchParams({ scenario, environment, file: selected.id })}`);
   const close = () => {
     setOpen(false);
+    setFiles([]);
+    setSelectedIndex(0);
+    setStorageError("");
+    setState("loading");
   };
   const move = (offset: number) => setSelectedIndex((index) => Math.max(0, Math.min(files.length - 1, index + offset)));
   return (
@@ -166,20 +193,29 @@ export function EvidenceViewer({
             </div>
           ) : (
             <div className="evidence-body">
-              <div className="evidence-stage">
+              <div className={selected?.failed ? "evidence-stage evidence-stage-failed" : "evidence-stage"}>
+                {storageError && (
+                  <div className="evidence-media-message" role="status">
+                    <span>{storageError}</span>
+                    <RetryButton onRetry={() => setAttempt((value) => value + 1)} />
+                  </div>
+                )}
                 <div className="evidence-stage-header">
                   <span>
-                    {selected?.mimeType.startsWith("video/")
-                      ? "VIDEO"
-                      : selected?.mimeType.startsWith("image/")
-                        ? "SCREENSHOT"
-                        : "FILE"}
+                    {selected?.failed
+                      ? "⚠ FAILED STEP"
+                      : selected?.mimeType.startsWith("video/")
+                        ? "VIDEO"
+                        : selected?.mimeType.startsWith("image/")
+                          ? "SCREENSHOT"
+                          : "FILE"}
                   </span>
                   <span>
                     {selectedIndex + 1} / {files.length}
                   </span>
                 </div>
-                {selected && mediaUrl && (
+                {selected?.unavailable && <EvidenceMediaMessage>Screenshot unavailable</EvidenceMediaMessage>}
+                {selected && !selected.unavailable && mediaUrl && (
                   <EvidenceMedia
                     key={selected.id}
                     file={selected}
@@ -213,31 +249,39 @@ export function EvidenceViewer({
                 </div>
                 <div className="evidence-files">
                   {files.map((file, index) => (
-                    <button
-                      type="button"
-                      key={file.id}
-                      className={selectedIndex === index ? "active" : ""}
-                      aria-pressed={selectedIndex === index}
-                      onClick={() => setSelectedIndex(index)}
-                    >
-                      <span className="evidence-file-icon">
-                        <FileIcon mimeType={file.mimeType} />
-                      </span>
-                      <span className="evidence-file-text">
-                        <strong title={file.name}>{file.name}</strong>
-                        <small>
-                          {file.exampleTitle ? `${file.exampleTitle} · ` : ""}
-                          {file.mimeType.startsWith("video/")
-                            ? "Video"
-                            : file.mimeType.startsWith("image/")
-                              ? "Screenshot"
-                              : "File"}
-                        </small>
-                      </span>
-                      <span className="evidence-file-arrow" aria-hidden="true">
-                        ›
-                      </span>
-                    </button>
+                    <Fragment key={file.id}>
+                      {file.exampleTitle && (index === 0 || file.exampleId !== files[index - 1].exampleId) && (
+                        <h3 className="evidence-example-heading">{file.exampleTitle}</h3>
+                      )}
+                      <button
+                        type="button"
+                        className={selectedIndex === index ? "active" : ""}
+                        aria-pressed={selectedIndex === index}
+                        onClick={() => setSelectedIndex(index)}
+                      >
+                        <span className="evidence-file-icon">
+                          <FileIcon mimeType={file.mimeType} />
+                        </span>
+                        <span className="evidence-file-text">
+                          <strong title={file.name}>
+                            {file.failed ? "⚠ Failed step · " : ""}
+                            {file.name}
+                          </strong>
+                          <small>
+                            {file.unavailable
+                              ? "Screenshot unavailable"
+                              : file.mimeType.startsWith("video/")
+                                ? "Video"
+                                : file.mimeType.startsWith("image/")
+                                  ? "Screenshot"
+                                  : "File"}
+                          </small>
+                        </span>
+                        <span className="evidence-file-arrow" aria-hidden="true">
+                          ›
+                        </span>
+                      </button>
+                    </Fragment>
                   ))}
                 </div>
               </aside>

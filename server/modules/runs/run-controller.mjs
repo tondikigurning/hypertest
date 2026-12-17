@@ -1,4 +1,4 @@
-import { createReadStream, realpathSync, statSync } from "node:fs";
+import { createReadStream, readFileSync, realpathSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { isAllowedRequest, isSameOrigin } from "../../shared/local-request.mjs";
@@ -10,11 +10,55 @@ import { resolveSelection } from "./run-selection.mjs";
 const e2eWorkspace = resolve(import.meta.dirname, "../../../e2e");
 const service = createLocalRunService({ resultStore, safeProcessEnvironment: true });
 const variables = [
-  { name: "E2E_USERNAME", label: "E2E username", hidden: false, required: true },
-  { name: "E2E_PASSWORD", label: "E2E password", hidden: true, required: true },
+  { name: "E2E_USERNAME", label: "E2E username", hidden: false, required: false },
+  { name: "E2E_PASSWORD", label: "E2E password", hidden: true, required: false },
+  { name: "E2E_SKY_USERNAME", label: "SKY username", hidden: false, required: false },
+  { name: "E2E_SKY_PASSWORD", label: "SKY password", hidden: true, required: false },
+  { name: "E2E_SKY_ENTITY", label: "SKY entity", hidden: false, required: false, defaultValue: "Sky Cable" },
+  { name: "E2E_SKY_MSP", label: "SKY MSP", hidden: false, required: false, defaultValue: "SKY" },
+  { name: "E2E_SKY_CASE_CUSTOMER_ID", label: "SKY case customer ID", hidden: false, required: false },
+  { name: "E2E_SKY_CASE_SECOND_CUSTOMER_ID", label: "Second SKY case customer ID", hidden: false, required: false },
+  { name: "E2E_ENTITY", label: "E2E entity", hidden: false, required: false, defaultValue: "Converge" },
+  { name: "E2E_MSP", label: "E2E MSP", hidden: false, required: false, defaultValue: "Converge" },
+  { name: "E2E_CASE_CUSTOMER_ID", label: "E2E case customer ID", hidden: false, required: false },
+  { name: "E2E_CASE_TRANSFER_AGENT_EMAIL", label: "Case transfer agent email", hidden: false, required: false },
+  { name: "E2E_CASE_SECOND_CUSTOMER_ID", label: "Second E2E case customer ID", hidden: false, required: false },
   {
-    name: "E2E_CASE_CUSTOMER_ID",
-    label: "E2E case customer ID",
+    name: "E2E_CASE_INBOUND_DESTINATION_EMAIL",
+    label: "E2E case inbound destination email",
+    hidden: false,
+    required: false,
+  },
+  {
+    name: "E2E_CASE_INBOUND_KNOWN_SENDER_EMAIL",
+    label: "E2E case inbound known sender email",
+    hidden: false,
+    required: false,
+  },
+  {
+    name: "E2E_CASE_INBOUND_UNKNOWN_SENDER_EMAIL",
+    label: "E2E case inbound unknown sender email",
+    hidden: false,
+    required: false,
+  },
+  { name: "E2E_CASE_GMAIL_PASSWORD", label: "E2E Gmail password", hidden: true, required: false },
+  { name: "E2E_CASE_GMAIL_TOTP_SECRET", label: "E2E Gmail authenticator secret", hidden: true, required: false },
+  {
+    name: "E2E_CASE_GMAIL_KNOWN_PASSWORD",
+    label: "Gmail password for known customer sender",
+    hidden: true,
+    required: false,
+  },
+  {
+    name: "E2E_CASE_GMAIL_KNOWN_TOTP_SECRET",
+    label: "Gmail authenticator secret for known customer sender",
+    hidden: true,
+    required: false,
+  },
+  { name: "E2E_CASE_INBOUND_CRM_PRODUCT", label: "Inbound expected CRM product", hidden: false, required: false },
+  {
+    name: "E2E_CASE_INBOUND_NOTIFICATION_SUBJECT",
+    label: "Inbound notification subject (include {caseNumber})",
     hidden: false,
     required: false,
   },
@@ -51,6 +95,35 @@ export function getRun(_req, res) {
 
 export function getCurrentRunSnapshot() {
   return service.publicRun();
+}
+
+export function getReportRunImages(runId, scenarioId, target) {
+  const run = service.publicRun();
+  if (!run?.done || run.id !== runId || run.target !== target || run.cancelRequested) return [];
+  return run.tests
+    .filter((test) => test.scenarioId === scenarioId)
+    .flatMap((test) =>
+      test.attachments.flatMap((attachment) => {
+        if (!attachment.contentType.startsWith("image/")) return [];
+        try {
+          const original = service.attachment(test.testId, attachment.index);
+          const file = realpathSync(original.path);
+          const rel = relative(realpathSync(service.outputPath()), file);
+          if (!rel || rel.startsWith("..") || isAbsolute(rel)) return [];
+          return [
+            {
+              data: readFileSync(file),
+              name: `${test.testId}-${attachment.index}`,
+              example: test.title,
+              exampleId: test.testId,
+              stepId: attachment.stepId,
+            },
+          ];
+        } catch {
+          return [];
+        }
+      }),
+    );
 }
 
 export function cancelRun(req, res) {
@@ -114,11 +187,7 @@ export function startRun(req, res) {
       return json(res, 400, { error: "Invalid request." });
     }
     const values = input?.variables;
-    if (
-      !values ||
-      typeof values !== "object" ||
-      variables.some(({ name, required }) => required && (typeof values[name] !== "string" || !values[name].trim()))
-    )
+    if (!values || typeof values !== "object")
       return json(res, 400, { error: "Set the required environment variables before running a scenario." });
     const environment = Object.fromEntries(
       variables.flatMap(({ name }) => {
@@ -134,6 +203,18 @@ export function startRun(req, res) {
       resolved = resolveSelection(input.selection || input, scenarioCatalog(root), automationCatalog(root));
     } catch (error) {
       return json(res, 400, { error: error.message });
+    }
+    const hasSkyFeatures = resolved.files.some((file) => file.startsWith("case-management-sky/"));
+    const hasDefaultFeatures = resolved.files.some((file) => !file.startsWith("case-management-sky/"));
+    const requiredNames = [
+      ...(hasDefaultFeatures ? ["E2E_USERNAME", "E2E_PASSWORD"] : []),
+      ...(hasSkyFeatures ? ["E2E_SKY_USERNAME", "E2E_SKY_PASSWORD"] : []),
+    ];
+    const missingNames = requiredNames.filter((name) => typeof values[name] !== "string" || !values[name].trim());
+    if (missingNames.length) {
+      return json(res, 400, {
+        error: `Set ${missingNames.join(" and ")} in Variables before running this selection.`,
+      });
     }
     return json(res, 202, service.start(resolved, environment, target));
   });

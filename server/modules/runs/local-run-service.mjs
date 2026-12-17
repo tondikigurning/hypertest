@@ -140,7 +140,15 @@ export function createLocalRunService({
           ? run.done
             ? "cancelled"
             : "cancelling"
-          : progress.status,
+          : run.executionDone && tests.length > 0 && tests.every((test) => test.status === "passed")
+            ? "passed"
+            : run.executionDone && progress.status === "passed"
+              ? tests.some((test) => test.status === "failed" || test.status === "timedOut")
+                ? "failed"
+                : tests.some((test) => test.status === "skipped")
+                  ? "skipped"
+                  : progress.status
+              : progress.status,
       cancelRequested: Boolean(run.cancelRequested),
       timedOut: Boolean(run.timedOut),
       tests: Object.values(progress.tests).map((test) => ({
@@ -148,12 +156,16 @@ export function createLocalRunService({
         scenarioId: test.scenarioId,
         title: test.title,
         status: test.status,
+        ...(test.status === "passed" && test.error ? { postStepFailure: true } : {}),
         durationMs: test.durationMs,
         ...(sanitizeTestError && test.error ? { error: sanitizeTestError(test.error) } : {}),
         steps: test.steps || [],
+        bddStepIds: test.bddStepIds,
         attachments: (test.attachments || []).map((attachment, index) => ({
           index,
           contentType: attachment.contentType,
+          name: attachment.name,
+          stepId: attachment.stepId,
         })),
       })),
     };
@@ -213,6 +225,7 @@ export function createLocalRunService({
       OUTPUT_DIR: join(run.dir, "output"),
       REPORT_DIR: join(run.dir, "report"),
       EVENTS_FILE: run.events,
+      HYPERTEST_STEP_EVIDENCE: skipEvidenceUpload ? "0" : "1",
       LIVE_FRAME: join(run.dir, "live.jpg"),
       BDD_RESULTS_FILE: join(run.dir, "bdd.results.json"),
     };
@@ -231,15 +244,18 @@ export function createLocalRunService({
       }
       run.stage = "generating";
       const fingerprintForRun = fingerprint();
+      const scenarioIds = [...run.scenarioIds].sort();
       const filesKey = JSON.stringify([...run.files].sort());
-      if (generatedFingerprint !== fingerprintForRun || generatedFilesKey !== filesKey) {
+      const generationKey = JSON.stringify([filesKey, scenarioIds]);
+      if (generatedFingerprint !== fingerprintForRun || generatedFilesKey !== generationKey) {
         collections.clear();
         generatedFingerprint = undefined;
         generatedFilesKey = undefined;
+        const tags = scenarioIds.map((id) => `@${id}`).join(" or ");
         if (
           !(await command(
             join(dirname(require.resolve("playwright-bdd/package.json")), "dist/cli/index.js"),
-            [`--config=${configFile}`],
+            [`--config=${configFile}`, "--tags", tags],
             env,
             workspaceE2e,
           ))
@@ -249,14 +265,14 @@ export function createLocalRunService({
           return;
         }
         generatedFingerprint = fingerprint();
-        generatedFilesKey = filesKey;
+        generatedFilesKey = generationKey;
       }
       if (run.cancelRequested) return;
       run.stage = "checking collection";
       const selection = selectionPattern(run.scenarioIds);
       const files = featureFilePatterns(run.files);
       const collection = join(run.dir, "collection.json");
-      const collectionKey = JSON.stringify([run.target, ...[...run.files].sort()]);
+      const collectionKey = JSON.stringify([run.target, [...run.files].sort(), scenarioIds]);
       let suites = collections.get(collectionKey);
       if (!suites) {
         if (
@@ -305,9 +321,13 @@ export function createLocalRunService({
         if (merged.length !== original.length)
           run.error = "Some scenarios did not finish; their results were not saved.";
         writeFileSync(env.BDD_RESULTS_FILE, JSON.stringify(merged, null, 2));
-      }
+      } else if (Object.keys(progress.tests).length)
+        run.error = "The runner did not produce a results file; results were not saved.";
       if (!Object.keys(progress.tests).length)
         run.error = "No scenario result was recorded. Authentication setup or test collection may have failed.";
+      else if (!ok && Object.values(progress.tests).every((test) => test.status === "passed"))
+        run.error ||=
+          "All scenario steps passed, but the runner reported a failure afterward. Cleanup may be incomplete.";
       else if (!ok && progress.status === "passed")
         run.error = "The runner exited unsuccessfully after reporting results.";
       const environmentId = environments.find((item) => item.target === run.target)?.id;

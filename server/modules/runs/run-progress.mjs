@@ -3,6 +3,19 @@ export function createRunProgress() {
   return { status: "pending", tests: {}, startedAt: null, finishedAt: null };
 }
 
+function allBddStepsPassed(test) {
+  const steps = (test.steps || []).filter((step) => step.bddPassed);
+  const total = steps[0]?.bddTotal;
+  return (
+    Number.isInteger(total) &&
+    total > 0 &&
+    steps.length === total &&
+    steps.every((step) => step.bddTotal === total && step.status === "passed") &&
+    new Set(steps.map((step) => step.bddIndex)).size === total &&
+    steps.every((step) => step.bddIndex >= 1 && step.bddIndex <= total)
+  );
+}
+
 export function applyRunEvent(state, event) {
   const next = { ...state, tests: { ...state.tests } };
   if (event.type === "run-started") {
@@ -24,7 +37,16 @@ export function applyRunEvent(state, event) {
     next.tests[event.testId] = {
       ...test,
       steps: (test.steps || []).map((step) =>
-        step.id === event.stepId ? { ...step, status: event.status, durationMs: event.durationMs } : step,
+        step.id === event.stepId
+          ? {
+              ...step,
+              status: event.status,
+              durationMs: event.durationMs,
+              bddIndex: event.bddIndex,
+              bddTotal: event.bddTotal,
+              bddPassed: event.bddPassed,
+            }
+          : step,
       ),
     };
   } else if (event.type === "test-finished" && next.tests[event.testId]) {
@@ -32,10 +54,11 @@ export function applyRunEvent(state, event) {
     next.tests[event.testId] = {
       ...test,
       steps: (test.steps || []).map((step) => (step.status === "running" ? { ...step, status: "interrupted" } : step)),
-      status: event.status,
+      status: allBddStepsPassed(test) ? "passed" : event.status,
       startedAt: event.startedAt,
       finishedAt: event.at,
       durationMs: event.durationMs,
+      bddStepIds: event.bddStepIds,
       attachments: event.attachments ?? [],
       error: event.error,
     };
@@ -46,7 +69,7 @@ export function applyRunEvent(state, event) {
       if (test.status === "pending" || test.status === "running")
         next.tests[id] = {
           ...test,
-          status: "interrupted",
+          status: allBddStepsPassed(test) ? "passed" : "interrupted",
           steps: (test.steps || []).map((step) =>
             step.status === "running" ? { ...step, status: "interrupted" } : step,
           ),
@@ -56,7 +79,7 @@ export function applyRunEvent(state, event) {
   return next;
 }
 
-/** Call after a worker exits without a run-finished event; never infer a pass. */
+/** Preserve a pass only when all BDD steps were recorded before the worker exited. */
 export function interruptRun(state, at = new Date().toISOString()) {
   if (state.finishedAt) return state;
   const next = { ...state, status: "interrupted", finishedAt: at, tests: { ...state.tests } };
@@ -64,7 +87,7 @@ export function interruptRun(state, at = new Date().toISOString()) {
     if (test.status === "pending" || test.status === "running")
       next.tests[id] = {
         ...test,
-        status: "interrupted",
+        status: allBddStepsPassed(test) ? "passed" : "interrupted",
         steps: (test.steps || []).map((step) =>
           step.status === "running" ? { ...step, status: "interrupted" } : step,
         ),

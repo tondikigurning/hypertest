@@ -44,25 +44,36 @@ export function createEvidenceHandler({
     } catch {
       return fail(503, "Run results are unavailable.");
     }
-    if (latest?.uploadStatus !== "uploaded" || !latest.evidenceUrl) {
-      if (url.searchParams.has("file")) return fail(404, "Evidence file is unavailable.");
+    const withSteps = url.searchParams.get("view") === "steps";
+    const sendFiles = (files, error) => {
       res.setHeader("Content-Type", "application/json");
       res.setHeader("Cache-Control", "no-store");
-      return res.end("[]");
+      return res.end(
+        JSON.stringify(
+          withSteps
+            ? { runId: latest?.runId, examples: latest?.examples ?? [], files, ...(error ? { error } : {}) }
+            : files,
+        ),
+      );
+    };
+    if (latest?.uploadStatus !== "uploaded" || !latest.evidenceUrl) {
+      if (url.searchParams.has("file")) return fail(404, "Evidence file is unavailable.");
+      return sendFiles([], latest?.uploadStatus === "failed" ? "Evidence upload failed." : undefined);
     }
 
     const r2Location = parseR2EvidenceLocation(latest.evidenceUrl);
     if (!r2Location) {
       if (url.searchParams.has("file")) return fail(404, "Evidence file is unavailable.");
-      res.setHeader("Content-Type", "application/json");
-      res.setHeader("Cache-Control", "no-store");
-      return res.end("[]");
+      return sendFiles([]);
     }
 
     let storage;
     try {
       storage = r2();
-      if (!storage || storage.bucket !== r2Location.bucket) return fail(503, "R2 credentials are not configured.");
+      if (!storage || storage.bucket !== r2Location.bucket) {
+        if (withSteps) return sendFiles([], "Evidence storage is unavailable.");
+        return fail(503, "R2 credentials are not configured.");
+      }
       const expectedPrefixes = [
         r2EvidencePrefix(environment, "scenarios", scenario.file.replace(/\.feature$/i, ""), scenario.id),
         intermediateR2EvidencePrefix(environment, "scenarios", scenario.file.replace(/\.feature$/i, ""), scenario.id),
@@ -72,7 +83,7 @@ export function createEvidenceHandler({
       const prefix = r2Location.prefix;
       const exampleNames = new Map(
         (latest.examples ?? []).flatMap((example) =>
-          (example.evidenceNames ?? []).map((name) => [name, example.title]),
+          (example.evidenceNames ?? []).map((name) => [name, { id: example.id, title: example.title }]),
         ),
       );
       const objects = await storage.list(prefix);
@@ -91,7 +102,9 @@ export function createEvidenceHandler({
                 id,
                 mimeType.startsWith("image/") || mimeType.startsWith("video/") ? undefined : name,
               ),
-              ...(exampleNames.has(name) ? { exampleTitle: exampleNames.get(name) } : {}),
+              ...(exampleNames.has(name)
+                ? { exampleId: exampleNames.get(name).id, exampleTitle: exampleNames.get(name).title }
+                : {}),
             };
           }),
       );
@@ -104,10 +117,9 @@ export function createEvidenceHandler({
         res.setHeader("Cache-Control", "no-store");
         return res.end();
       }
-      res.setHeader("Content-Type", "application/json");
-      res.setHeader("Cache-Control", "no-store");
-      return res.end(JSON.stringify(files));
+      return sendFiles(files);
     } catch {
+      if (withSteps) return sendFiles([], "Unable to load evidence from Cloudflare R2.");
       return fail(502, "Unable to load evidence from Cloudflare R2. Check the local R2 configuration.");
     } finally {
       storage?.close();

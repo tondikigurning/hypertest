@@ -24,7 +24,9 @@ export interface Run {
     status: string;
     durationMs?: number;
     error?: string;
+    postStepFailure?: boolean;
     steps: Array<{ id: number; title: string; status: string; durationMs?: number }>;
-    attachments: Array<{ index: number; contentType: string }>;
+    bddStepIds?: Array<number>;
+    attachments: Array<{ index: number; contentType: string; name?: string; stepId?: number }>;
   }>;
 }

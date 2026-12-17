@@ -104,7 +104,7 @@ async function uploadR2Evidence(
       const currentAttachments = result.evidenceAttachments.map((attachment, index) => {
         const data = fs.readFileSync(attachment.path);
         const extension = path.extname(attachment.path) || extensionForContentType(attachment.contentType);
-        const name = `attachment-${String(index + 1).padStart(3, "0")}${extension}`;
+        const name = `${runId}-attachment-${String(index + 1).padStart(3, "0")}${extension}`;
         return { attachment, data, name, key: `${prefix}${name}` };
       });
       const targetKeys = new Set(currentAttachments.map((attachment) => attachment.key));
@@ -126,6 +126,15 @@ async function uploadR2Evidence(
         example.evidenceNames = currentAttachments
           .filter((attachment) => attachment.attachment.exampleId === example.id)
           .map((attachment) => attachment.name);
+        example.steps?.forEach((step) => {
+          const screenshot = currentAttachments.find(
+            (item) =>
+              item.attachment.exampleId === example.id &&
+              item.attachment.stepId === step.id &&
+              item.attachment.name?.startsWith("bdd-step-"),
+          );
+          if (screenshot) step.evidenceName = screenshot.name;
+        });
       }
       result.evidenceUrl = r2EvidenceLocation(storage.bucket, prefix);
     }

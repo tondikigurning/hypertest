@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { FormField, Modal, PrimaryButton, Spinner, TextInput } from "../../../components";
 import type { RunConfig } from "../run-environment-state";
-import { readVariables, writeVariables } from "../run-variables";
+import { readRunVariables, readVariables, writeRunVariables } from "../run-variables";
 import type { Run, RunSelection } from "../types";
 import { activeRunKey, useActiveRun } from "../use-active-run";
 import { useRunEnvironment } from "../use-run-environment";
@@ -23,20 +23,22 @@ function defaultVariableValues(config?: RunConfig) {
 }
 
 export function EnvironmentVariables({ disabled = false }: { disabled?: boolean }) {
-  const { config, variablesOpen, setVariablesOpen } = useRunEnvironment();
+  const { config, environment, variablesOpen, setVariablesOpen } = useRunEnvironment();
   const [values, setValues] = useState<Record<string, string>>({});
   const trigger = useRef<HTMLButtonElement>(null);
   const initializedOpen = useRef(false);
+  const profileEnvironment = useRef("");
   useEffect(() => {
     if (!variablesOpen) {
       initializedOpen.current = false;
       return;
     }
-    if (!initializedOpen.current) {
-      setValues(readVariables(defaultVariableValues(config)));
+    if (!initializedOpen.current || profileEnvironment.current !== environment) {
+      setValues(readRunVariables(environment, defaultVariableValues(config)));
       initializedOpen.current = true;
+      profileEnvironment.current = environment;
     }
-  }, [config, variablesOpen]);
+  }, [config, environment, variablesOpen]);
   useEffect(() => {
     if (disabled && variablesOpen) {
       setValues({});
@@ -48,6 +50,30 @@ export function EnvironmentVariables({ disabled = false }: { disabled?: boolean 
     setValues({});
     setVariablesOpen(false);
   };
+  const fields = (variables: RunConfig["variables"]) =>
+    variables.map((variable) => (
+      <FormField
+        key={variable.name}
+        htmlFor={variable.name}
+        label={variable.label.replace(/^E2E\s+/i, "").replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase())}
+      >
+        <TextInput
+          id={variable.name}
+          name={variable.name}
+          required={variable.required}
+          type={variable.hidden ? "password" : "text"}
+          inputMode={variable.name.endsWith("_EMAIL") ? "email" : undefined}
+          spellCheck={false}
+          autoComplete="off"
+          value={values[variable.name] || ""}
+          onValueChange={(value) => setValues((current) => ({ ...current, [variable.name]: value }))}
+        />
+      </FormField>
+    ));
+  const legacyData = Object.fromEntries(
+    Object.entries(readVariables()).filter(([name, value]) => name.startsWith("E2E_CASE_") && value),
+  );
+  const environmentLabel = config.environments.find((item) => item.id === environment)?.label || environment;
   return (
     <>
       <button
@@ -72,37 +98,92 @@ export function EnvironmentVariables({ disabled = false }: { disabled?: boolean 
           <RunDialogHeading
             titleId="environment-title"
             title="Variables"
-            description="Variables stay available in this tab across refreshes, runs, and agent requests."
+            description="Settings stay in this browser tab across refreshes and runs."
             closeLabel="Close environment variables"
             onClose={closeVariables}
           />
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              writeVariables(values);
+              if (profileEnvironment.current !== environment) return;
+              writeRunVariables(environment, values);
               setValues({});
               setVariablesOpen(false);
             }}
           >
-            {config.variables.map((variable) => (
-              <FormField
-                key={variable.name}
-                htmlFor={variable.name}
-                label={variable.label
-                  .replace(/^E2E\s+/i, "")
-                  .replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase())}
-              >
-                <TextInput
-                  id={variable.name}
-                  required={variable.required}
-                  type={variable.hidden ? "password" : "text"}
-                  autoComplete="off"
-                  value={values[variable.name] || ""}
-                  onValueChange={(value) => setValues({ ...values, [variable.name]: value })}
-                />
-              </FormField>
-            ))}
-            <PrimaryButton type="submit">Save variables</PrimaryButton>
+            <details className="group-scenario-list variable-section" open>
+              <summary>Default account</summary>
+              <div className="variable-section-content">
+                {fields(config.variables.filter(({ name }) => name === "E2E_USERNAME" || name === "E2E_PASSWORD"))}
+              </div>
+            </details>
+            <details className="group-scenario-list variable-section">
+              <summary>SKY account</summary>
+              <div className="variable-section-content">
+                {fields(
+                  config.variables.filter(({ name }) => name === "E2E_SKY_USERNAME" || name === "E2E_SKY_PASSWORD"),
+                )}
+              </div>
+            </details>
+            <details className="group-scenario-list variable-section">
+              <summary>Organization settings</summary>
+              <div className="variable-section-content">
+                {fields(
+                  config.variables.filter(
+                    ({ name }) =>
+                      name === "E2E_ENTITY" ||
+                      name === "E2E_MSP" ||
+                      name === "E2E_SKY_ENTITY" ||
+                      name === "E2E_SKY_MSP",
+                  ),
+                )}
+              </div>
+            </details>
+            <details className="group-scenario-list variable-section">
+              <summary>Cases test data · {environmentLabel || "Select an environment"}</summary>
+              <div className="variable-section-content">
+                {Object.keys(legacyData).length > 0 && (
+                  <button
+                    type="button"
+                    className="environment-trigger"
+                    onClick={() => setValues((current) => ({ ...current, ...legacyData }))}
+                  >
+                    Copy previous shared test data for review
+                  </button>
+                )}
+                {Object.keys(legacyData).length > 0 && (
+                  <p className="muted">Copying replaces the fields below. Review them before saving.</p>
+                )}
+                {fields(config.variables.filter(({ name }) => name.startsWith("E2E_CASE_")))}
+              </div>
+            </details>
+            <details className="group-scenario-list variable-section">
+              <summary>SKY Cases test data</summary>
+              <div className="variable-section-content">
+                {fields(config.variables.filter(({ name }) => name.startsWith("E2E_SKY_CASE_")))}
+                {fields(config.variables.filter(({ name }) => name === "E2E_CASE_TRANSFER_AGENT_EMAIL"))}
+              </div>
+            </details>
+            {fields(
+              config.variables.filter(
+                ({ name }) =>
+                  ![
+                    "E2E_USERNAME",
+                    "E2E_PASSWORD",
+                    "E2E_SKY_USERNAME",
+                    "E2E_SKY_PASSWORD",
+                    "E2E_SKY_ENTITY",
+                    "E2E_SKY_MSP",
+                    "E2E_ENTITY",
+                    "E2E_MSP",
+                  ].includes(name) &&
+                  !name.startsWith("E2E_CASE_") &&
+                  !name.startsWith("E2E_SKY_CASE_"),
+              ),
+            )}
+            <PrimaryButton type="submit" disabled={!environment}>
+              Save variables
+            </PrimaryButton>
           </form>
         </Modal>
       )}
@@ -134,18 +215,18 @@ export function LocalRun({
   const [showLive, setShowLive] = useState(false);
   useEffect(() => {
     if (!variablesOpen && config) {
-      const values = readVariables();
+      const values = readRunVariables(environment);
       if (config.variables.every(({ name, required }) => !required || values[name]?.trim())) {
         setError((current) =>
           current === "Set the required environment variables before starting a run." ? "" : current,
         );
       }
     }
-  }, [config, variablesOpen]);
+  }, [config, environment, variablesOpen]);
   const start = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
-    const variables = readVariables(defaultVariableValues(config));
+    const variables = readRunVariables(environment, defaultVariableValues(config));
     if (config?.variables.some(({ name, required }) => required && !variables[name]?.trim())) {
       setError("Set the required environment variables before starting a run.");
       return;
@@ -204,7 +285,8 @@ export function LocalRun({
       {error && (
         <p className="run-form-error" role="alert">
           {error}
-          {error === "Set the required environment variables before starting a run." && (
+          {(error === "Set the required environment variables before starting a run." ||
+            error.includes(" in Variables")) && (
             <>
               {" "}
               <button type="button" className="run-error-action" onClick={() => setVariablesOpen(true)}>

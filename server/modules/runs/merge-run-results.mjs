@@ -16,10 +16,15 @@ export function mergeRunResults(results, progress) {
         status: test.status,
         durationMs: test.durationMs ?? 0,
         startedAt: test.startedAt,
+        steps: Array.isArray(test.bddStepIds)
+          ? test.bddStepIds.map((id) => (test.steps || []).find((step) => step.id === id)).filter(Boolean)
+          : test.steps || [],
         evidenceNames: [],
       }));
+      const { error: originalError, ...originalResult } = result;
       return {
-        ...result,
+        ...originalResult,
+        ...(status === "failed" && originalError ? { error: originalError } : {}),
         status,
         durationMs: examples.reduce((sum, example) => sum + example.durationMs, 0),
         executedAt:

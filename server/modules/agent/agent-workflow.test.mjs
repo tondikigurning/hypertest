@@ -744,9 +744,11 @@ test("draft selection rejects missing, duplicate and moved scenario identities",
 
 test("the draft run endpoint requires the selected scenario source", async (t) => {
   let runs = 0;
+  let forwardedVariables;
   const { session, workspace } = await workflow(t, [{ text: "Ready." }], {
-    startIsolatedDraftRun: async () => {
+    startIsolatedDraftRun: async (input) => {
       runs++;
+      forwardedVariables = input.variables;
       return {
         active: () => false,
         publicRun: () => ({ id: "fixture", scenarioId, status: "passed", done: true, tests: [] }),
@@ -765,7 +767,7 @@ test("the draft run endpoint requires the selected scenario source", async (t) =
   const review = await session.diff();
   await session.approveScenarios(review.digest);
   const environment = { target: "https://example.invalid" };
-  const variables = { E2E_USERNAME: "user", E2E_PASSWORD: "password" };
+  const variables = { E2E_USERNAME: "user", E2E_PASSWORD: "password", E2E_ENTITY: "Entity A", E2E_MSP: "MSP A" };
   const input = { scenarioId, digest: review.digest, safetyAcknowledged: true };
   await assert.rejects(session.runDraft(input, environment, variables), /known source file/);
   await assert.rejects(
@@ -775,6 +777,7 @@ test("the draft run endpoint requires the selected scenario source", async (t) =
   assert.equal(runs, 0);
   await session.runDraft({ ...input, file: "example/orders.feature" }, environment, variables);
   assert.equal(runs, 1);
+  assert.deepEqual(forwardedVariables, variables);
   await session.discardDraftRun();
 });
 

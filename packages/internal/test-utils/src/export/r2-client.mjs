@@ -148,6 +148,10 @@ export function createR2Storage(configResult = resolveR2Config()) {
         }),
       );
     },
+    async get(key) {
+      const response = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
+      return { body: Buffer.from(await response.Body.transformToByteArray()), metadata: response.Metadata ?? {} };
+    },
     async remove(keys) {
       for (let offset = 0; offset < keys.length; offset += 1000) {
         const batch = keys.slice(offset, offset + 1000);

@@ -37,6 +37,11 @@ export const scenarioAppBugs = pgTable("automation_scenario_app_bugs", {
   scenarioId: text("scenario_id").primaryKey(),
 });
 
+export const scenarioJiraTickets = pgTable("automation_scenario_jira_tickets", {
+  scenarioId: text("scenario_id").primaryKey(),
+  ticketId: text("ticket_id").notNull(),
+});
+
 export const latestResults = pgTable(
   "automation_latest_results",
   {

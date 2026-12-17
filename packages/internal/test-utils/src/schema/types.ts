@@ -34,7 +34,13 @@ export interface ScenarioResult {
   /** Absent for catalog-only stubs. */
   executedAt?: string;
   error?: string;
-  evidenceAttachments?: Array<{ path: string; contentType: string; exampleId?: string }>;
+  evidenceAttachments?: Array<{
+    path: string;
+    contentType: string;
+    exampleId?: string;
+    name?: string;
+    stepId?: number;
+  }>;
   examples?: Array<{
     id: string;
     title: string;
@@ -42,6 +48,7 @@ export interface ScenarioResult {
     durationMs: number;
     startedAt?: string;
     evidenceNames: Array<string>;
+    steps?: Array<{ id: number; title: string; status: string; durationMs?: number; evidenceName?: string }>;
   }>;
   evidenceUrl?: string;
 }

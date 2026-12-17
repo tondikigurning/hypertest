@@ -4,6 +4,7 @@ import { BrowserPreview, CloseButton, Modal, SectionEyebrow, Spinner } from "../
 import { agentFetch } from "../../agent/agent-api";
 import { scenarioFailureExplanation } from "../scenario-failure-explanation";
 import type { Run } from "../types";
+import "./live-run-notice.css";
 
 const stageLabels: Record<string, string> = {
   starting: "Starting run",
@@ -37,13 +38,13 @@ function LiveRunMessage({
 
 export function LiveRun({ run, onClose, draft = false }: { run: Run; onClose: () => void; draft?: boolean }) {
   const executionDone = Boolean(run.executionDone || run.done);
-  const badgeClass = executionDone ? (run.error ? "failed" : run.status) : "running";
+  const badgeClass = executionDone ? (run.error && !run.tests.length ? "failed" : run.status) : "running";
   const badgeLabel = run.cancelRequested
     ? run.done
       ? "Cancelled"
       : "Stopping"
     : executionDone
-      ? run.error
+      ? run.error && !run.tests.length
         ? "Failed"
         : run.status
       : run.stage === "finishing scenario" || run.stage === "finishing run"
@@ -135,10 +136,16 @@ export function LiveRun({ run, onClose, draft = false }: { run: Run; onClose: ()
             </div>
             {!run.done && <Spinner />}
           </div>
-          {run.error && (
+          {run.error && run.status !== "passed" && (
             <LiveRunMessage tone="error" role="alert">
               {run.error}
             </LiveRunMessage>
+          )}
+          {run.error && run.status === "passed" && (
+            <details className="live-run-notice">
+              <summary>View run details</summary>
+              <p>{run.error}</p>
+            </details>
           )}
           {cancelError && (
             <LiveRunMessage tone="error" role="alert">
@@ -189,6 +196,7 @@ export function LiveRun({ run, onClose, draft = false }: { run: Run; onClose: ()
                 </strong>
                 <span className={`live-test-status ${test.status}`}>{test.status}</span>
               </div>
+              {test.postStepFailure && <p className="live-test-notice">An issue occurred after the steps finished.</p>}
               {(test.steps || []).length ? (
                 <ol className="live-steps">
                   {test.steps.map((step) => (

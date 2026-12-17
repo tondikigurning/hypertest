@@ -38,3 +38,22 @@ test("run event output redacts browser passwords in nested data", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("run events redact additional E2E credential values", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "automation-event-secret-"));
+  const priorFile = process.env.EVENTS_FILE;
+  const priorSecret = process.env.E2E_CASE_GMAIL_TOTP_SECRET;
+  process.env.EVENTS_FILE = join(directory, "events.jsonl");
+  process.env.E2E_CASE_GMAIL_TOTP_SECRET = "fixture-totp-secret";
+  try {
+    new AutomationReporter().emit({ error: "failed with fixture-totp-secret" });
+    const event = JSON.parse((await readFile(process.env.EVENTS_FILE, "utf8")).trim());
+    assert.equal(event.error, "failed with [REDACTED]");
+  } finally {
+    if (priorFile === undefined) delete process.env.EVENTS_FILE;
+    else process.env.EVENTS_FILE = priorFile;
+    if (priorSecret === undefined) delete process.env.E2E_CASE_GMAIL_TOTP_SECRET;
+    else process.env.E2E_CASE_GMAIL_TOTP_SECRET = priorSecret;
+    await rm(directory, { recursive: true, force: true });
+  }
+});

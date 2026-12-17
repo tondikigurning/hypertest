@@ -26,11 +26,30 @@ test("local runner passes selected variables without exposing server credentials
   try {
     service.start(
       { selection: { kind: "scenario", scenarioId: "fixture" }, ids: ["fixture"], files: ["fixture.feature"] },
-      { E2E_USERNAME: "fixture-user", E2E_PASSWORD: "fixture-password" },
+      {
+        E2E_USERNAME: "fixture-user",
+        E2E_PASSWORD: "fixture-password",
+        E2E_ENTITY: "Entity A",
+        E2E_MSP: "MSP A",
+        E2E_CASE_SECOND_CUSTOMER_ID: "customer-test",
+        E2E_CASE_INBOUND_DESTINATION_EMAIL: "case@example.invalid",
+        E2E_CASE_INBOUND_KNOWN_SENDER_EMAIL: "known@example.invalid",
+        E2E_CASE_INBOUND_UNKNOWN_SENDER_EMAIL: "unknown@example.invalid",
+        E2E_CASE_GMAIL_PASSWORD: "fixture-gmail-password",
+        E2E_CASE_GMAIL_TOTP_SECRET: "fixture-totp-secret",
+      },
     );
     await finished;
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(childEnvironment.E2E_PASSWORD, "fixture-password");
+    assert.equal(childEnvironment.E2E_ENTITY, "Entity A");
+    assert.equal(childEnvironment.E2E_MSP, "MSP A");
+    assert.equal(childEnvironment.E2E_CASE_SECOND_CUSTOMER_ID, "customer-test");
+    assert.equal(childEnvironment.E2E_CASE_INBOUND_DESTINATION_EMAIL, "case@example.invalid");
+    assert.equal(childEnvironment.E2E_CASE_INBOUND_KNOWN_SENDER_EMAIL, "known@example.invalid");
+    assert.equal(childEnvironment.E2E_CASE_INBOUND_UNKNOWN_SENDER_EMAIL, "unknown@example.invalid");
+    assert.equal(childEnvironment.E2E_CASE_GMAIL_PASSWORD, "fixture-gmail-password");
+    assert.equal(childEnvironment.E2E_CASE_GMAIL_TOTP_SECRET, "fixture-totp-secret");
     assert.equal(childEnvironment.GITHUB_CLIENT_SECRET, undefined);
   } finally {
     service.dispose();

@@ -330,6 +330,10 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
     variables.E2E_PASSWORD.length > 4096
   )
     throw new Error("Set E2E username and password in Variables before running a draft scenario.");
+  for (const name of ["E2E_ENTITY", "E2E_MSP"]) {
+    if (variables[name] !== undefined && (typeof variables[name] !== "string" || variables[name].length > 4096))
+      throw new Error("E2E entity and MSP variables must be text of up to 4096 characters.");
+  }
   const targetUrl = new URL(target);
   if (!new Set(["http:", "https:"]).has(targetUrl.protocol) || targetUrl.username || targetUrl.password)
     throw new Error("The selected test environment URL is invalid.");
@@ -555,7 +559,12 @@ export async function startIsolatedDraftRun({ workspace, scenarioId, target, var
         JSON.stringify({
           scenarioId,
           target: targetUrl.href,
-          variables: { E2E_USERNAME: variables.E2E_USERNAME, E2E_PASSWORD: variables.E2E_PASSWORD },
+          variables: {
+            E2E_USERNAME: variables.E2E_USERNAME,
+            E2E_PASSWORD: variables.E2E_PASSWORD,
+            E2E_ENTITY: variables.E2E_ENTITY,
+            E2E_MSP: variables.E2E_MSP,
+          },
         }),
       );
       const stopContainer = () => {

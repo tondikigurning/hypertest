@@ -30,13 +30,15 @@ test("all variables survive refreshes and remain available after use", () => {
     assert.deepEqual(readVariables(), { E2E_USERNAME: "old-user", E2E_CASE_CUSTOMER_ID: "old-id" });
     assert.equal(local.has("automation-run-variables:v1:alice"), false);
 
-    writeVariables({ E2E_USERNAME: "user", E2E_PASSWORD: "password", E2E_CASE_CUSTOMER_ID: "123" });
-    assert.deepEqual(readAgentVariables(), { E2E_USERNAME: "user", E2E_PASSWORD: "password" });
+    writeVariables({ E2E_USERNAME: "user", E2E_PASSWORD: "password", E2E_CASE_CUSTOMER_ID: "123", E2E_ENTITY: "Entity A", E2E_MSP: "MSP A" });
+    assert.deepEqual(readAgentVariables(), { E2E_USERNAME: "user", E2E_PASSWORD: "password", E2E_ENTITY: "Entity A", E2E_MSP: "MSP A" });
     const persisted = JSON.parse(session.get("automation-run-variables:v2:alice") || "{}");
     assert.deepEqual(persisted, {
       E2E_USERNAME: "user",
       E2E_PASSWORD: "password",
       E2E_CASE_CUSTOMER_ID: "123",
+      E2E_ENTITY: "Entity A",
+      E2E_MSP: "MSP A",
     });
     assert.equal(session.has("automation-run-variables"), false);
 

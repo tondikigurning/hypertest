@@ -10,9 +10,10 @@ export function createEvidenceHandler(options?: {
     list(environment: string): Promise<
       Array<{
         scenarioId: string;
+        runId?: string;
         uploadStatus: string;
         evidenceUrl?: string;
-        examples?: Array<{ evidenceNames?: Array<string>; title?: string }>;
+        examples?: Array<{ id?: string; evidenceNames?: Array<string>; title?: string }>;
       }>
     >;
   };

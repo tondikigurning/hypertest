@@ -1,0 +1,33 @@
+.live-run-notice {
+  margin: 16px 20px 0;
+  padding: 10px 12px;
+  border: 1px solid #e7eaf0;
+  border-radius: 8px;
+  color: #66758a;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.live-run-notice summary {
+  color: #59697e;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.live-run-notice summary:focus-visible {
+  outline: 2px solid #7557cb;
+  outline-offset: 3px;
+}
+
+.live-run-notice p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+
+.live-test-notice {
+  margin: 6px 0 0;
+  color: #66758a;
+  font-size: 11px;
+  line-height: 1.5;
+}
