@@ -1,20 +1,15 @@
 import { createBdd } from "playwright-bdd";
 import { test } from "../../fixtures/base.fixture";
-import { CasesPrerequisiteError } from "../../pages/case-management/CasesPage";
+import { withCasesPrerequisite } from "./prerequisite-steps";
 
 const { Given, When, Then } = createBdd(test);
-async function withPrerequisite(action: () => Promise<void>): Promise<void> {
-    try { await action(); } catch (error) {
-        if (!(error instanceof CasesPrerequisiteError)) throw error;
-        test.skip(true, error.message);
-    }
-}
+
 
 Given("an accessible case is opened by the signed-in user", async ({ casesActivityPage }) => { await casesActivityPage.prepare(); });
 Given("an accessible case has activity entries", async ({ casesActivityPage }) => { await casesActivityPage.prepareWithEntries(); });
 Given("an accessible case has recorded agent-view activities", async ({ casesActivityPage }) => { await casesActivityPage.prepareWithEntries(); });
-Given("an accessible case has a recorded status change in Activities", async ({ casesActivityPage }) => { await withPrerequisite(() => casesActivityPage.prepareStatusChange()); });
-Given("an accessible case has more activity entries than fit on one page", async ({ casesActivityPage }) => { await withPrerequisite(() => casesActivityPage.prepareMultiplePages()); });
+Given("an accessible case has a recorded status change in Activities", async ({ casesActivityPage }) => { await withCasesPrerequisite(() => casesActivityPage.prepareStatusChange()); });
+Given("an accessible case has more activity entries than fit on one page", async ({ casesActivityPage }) => { await withCasesPrerequisite(() => casesActivityPage.prepareMultiplePages()); });
 When("the user opens Activities", async ({ casesActivityPage }) => { await casesActivityPage.open(); });
 Then("Activities shows an entry for viewing that case", async ({ casesActivityPage }) => { await casesActivityPage.expectViewEntry(); });
 Then("the entry shows the user who viewed it and the action time", async ({ casesActivityPage }) => { await casesActivityPage.expectEntryActorAndTime("view"); });

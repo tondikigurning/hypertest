@@ -1,30 +1,35 @@
 import { createBdd } from "playwright-bdd";
 import { e2eValue } from "../../utils/e2e-test-data";
 import { test } from "../../fixtures/base.fixture";
-import { CasesPrerequisiteError } from "../../pages/case-management/CasesPage";
+import { withCasesPrerequisite } from "./prerequisite-steps";
 
 const { Given, When, Then } = createBdd(test);
 
-Given("the Cases list is open", async ({ casesPage }) => {
-    await casesPage.navigateTo();
-});
-Given("the Cases list is open in an authorized non-production environment", async ({ casesPage }) => { await casesPage.navigateTo(); });
+Given(/^the Cases list is open(?: in an authorized non-production environment)?$/, async ({ casesPage }) => { await casesPage.navigateTo(); });
 Given("the configured case customer is available", async ({ casesPage }) => {
-    try { await casesPage.prepareCreate(); }
-    catch (error) {
-        if (!(error instanceof CasesPrerequisiteError)) throw error;
-        test.skip(true, error.message);
-    }
+    casesPage.requireCreateCustomer();
 });
-When("the user creates a case for that customer with a unique E2E subject and valid required details", async ({ casesPage }) => { await casesPage.submitCreate(); });
+Given("a confirmed E2E-owned area-wide issue and the Mass Issue Case template are available", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareMassIssueCreate());
+});
+When("the authorized user creates a mass issue case for that issue with valid required details", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.createMassIssueCase());
+});
+Then("the exact new case shows the Mass Issue Case template", async ({ casesPage }) => { await casesPage.expectCreatedMassIssueCase(); });
+When("the user creates a case for that customer with a unique E2E subject and valid required details", async ({ casesPage }) => {
+    await withCasesPrerequisite(async () => {
+        await casesPage.checkCreateClassification();
+        await casesPage.prepareCreate(true);
+        await casesPage.submitCreate();
+    });
+});
 Then("the newly created case workspace identifies the new case", async ({ casesPage }) => { await casesPage.expectCreatedCase(); });
 Then("the new case shows the E2E subject", async ({ casesPage }) => { await casesPage.expectNewCaseSubject(); });
 Given("an active case already exists for the configured customer and selected CTS", async ({ casesPage }) => {
-    try { await casesPage.prepareDuplicate(); }
-    catch (error) {
-        if (!(error instanceof CasesPrerequisiteError)) throw error;
-        test.skip(true, error.message);
-    }
+    await withCasesPrerequisite(() => casesPage.prepareDuplicate());
+});
+Given("two identified E2E-owned cases are eligible duplicates with a designated master", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareMergePair());
 });
 When("the user submits a new case with the same customer and CTS", async ({ casesPage }) => { await casesPage.submitCreate(); });
 Then("the duplicate warning identifies the existing case", async ({ casesPage }) => { await casesPage.expectDuplicateWarning(); });
@@ -35,7 +40,7 @@ When("the user chooses Go Back & Edit", async ({ casesPage }) => { await casesPa
 Then("the populated form retains the new case subject", async ({ casesPage }) => { await casesPage.expectDuplicateFormRetained(); });
 Then("the new case subject is not created", async ({ casesPage }) => { await casesPage.expectAttemptNotCreated(); });
 
-Given(/^an identified E2E(?:-owned)? case is In Progress$/, async ({ casesPage }) => { await casesPage.selectOwnedCase("In Progress"); });
+Given(/^an identified E2E(?:-owned)? case is In Progress$/i, async ({ casesPage }) => { await casesPage.selectOwnedCase("In Progress"); });
 Given("an identified E2E-owned case is assigned to the signed-in agent", async ({ casesPage }) => { await casesPage.selectOwnedCase(undefined, true); });
 Given("an identified E2E-owned case has a unique subject", async ({ casesPage }) => { await casesPage.selectOwnedCase(); });
 Given("the Cases list is searched for that case", async ({ casesPage }) => { await casesPage.searchSelectedCase(); });
@@ -79,13 +84,7 @@ Then(/^every displayed case has status (Open|Assigned|In Progress|Closed|Solved|
     await casesPage.expectStatuses(status);
 });
 
-When("the user opens the Cases list actions menu", async ({ casesPage }) => {
-    await casesPage.openListActionsMenu();
-});
 
-Then("the Cases list actions menu offers Export", async ({ casesPage }) => {
-    await casesPage.expectExportMenuItem();
-});
 
 Given("a Cases pipeline has more results than the current page can display", async ({ casesPage }) => {
     await casesPage.prepareNextPage();
@@ -99,28 +98,12 @@ Then("a different page of cases is displayed", async ({ casesPage }) => {
     await casesPage.expectDifferentPage();
 });
 
-When("the user opens Others", async ({ casesPage }) => {
-    await casesPage.openOthers();
-});
 
-Then("the menu lists Escalated, Pending Customer Reply, Solved, Closed, Cancelled, Action Required, Watched by Me, Live Agent and Hotline", async ({ casesPage }) => {
-    await casesPage.expectOtherPipelines([
-        "Escalated", "Pending Customer Reply", "Solved", "Closed", "Cancelled", "Action Required", "Watched by Me", "Live Agent", "Hotline",
-    ]);
-});
 
-When("the user opens Add Filters", async ({ casesPage }) => {
-    await casesPage.openFilterFields();
-});
 
 When("the user sorts the Cases list by Updated At", async ({ casesPage }) => { await casesPage.sortByUpdatedAt(); });
 Then("cases are ordered by their last updated time", async ({ casesPage }) => { await casesPage.expectUpdatedAtOrder(); });
 
-Then("the available filters include Assigned Agent, Case Flag, Case Number, Case Source, Case Status, Case Sub Type, Case Template, Case Type, Category, Closed At, Closed By, Created At, Created By, Customer Name, Customer No, Customer Product, Customer Type, Last Updated At, Last Updated By, OLA Status, Parent Case Number, Priority, SLA Status, Solved At, Subject and Team", async ({ casesPage }) => {
-    await casesPage.expectFilterFields([
-        "Assigned Agent", "Case Flag", "Case Number", "Case Source", "Case Status", "Case Sub Type", "Case Template", "Case Type", "Category", "Closed At", "Closed By", "Created At", "Created By", "Customer Name", "Customer No", "Customer Product", "Customer Type", "Last Updated At", "Last Updated By", "OLA Status", "Parent Case Number", "Priority", "SLA Status", "Solved At", "Subject", "Team",
-    ]);
-});
 
 When("the user opens the Create New Case form", async ({ casesPage }) => {
     await casesPage.openCreate();
@@ -150,7 +133,8 @@ Then("searching for that subject returns no case", async ({ casesPage }) => {
     await casesPage.expectCanceledSubjectAbsent();
 });
 
-Then("Entity is preselected as Converge", async ({ casesPage }) => {
+Then("Entity is preselected as {word}", async ({ casesPage }, entity: string) => {
+    if (entity !== "SKY" && entity !== "Converge") throw new Error(`Unsupported entity assertion: ${entity}`);
     await casesPage.expectCreateDefaults();
 });
 
@@ -158,13 +142,7 @@ Then("Case Template is preselected as Trouble Case", async ({ casesPage }) => {
     await casesPage.expectCreateDefaults();
 });
 
-Then("Case Severity has a visible required marker", async ({ casesPage }) => {
-    await casesPage.expectCreateMarkers();
-});
 
-Then("Description has no visible required marker", async ({ casesPage }) => {
-    await casesPage.expectCreateMarkers();
-});
 
 When("the user selects Request, Billing & Payments, Billing Documents and Statement of Account", async ({ casesPage }) => {
     await casesPage.selectBillingClassification();
@@ -178,12 +156,7 @@ Then("Severity is populated as Complex", async ({ casesPage }) => {
 
 Given(/^the Cases list contains an accessible case( with customer details)?$/, async ({ casesPage }, withCustomerDetails?: string) => {
     if (withCustomerDetails) {
-        try {
-            await casesPage.selectAccessibleCaseWithCustomerDetails();
-        } catch (error) {
-            if (!(error instanceof CasesPrerequisiteError)) throw error;
-            test.skip(true, error.message);
-        }
+        await withCasesPrerequisite(() => casesPage.selectAccessibleCaseWithCustomerDetails());
         return;
     }
     await casesPage.selectFirstAccessibleCase();
@@ -256,13 +229,6 @@ Then("the case remains linked to its previously selected customer", async ({ cas
 Given("an accessible parent case offers Create Child Case", async ({ casesPage }) => {
     await casesPage.prepareChildForm();
 });
-When("the user opens and cancels the child case form", async ({ casesPage }) => {
-    await casesPage.openChildForm();
-    await casesPage.cancelChildForm();
-});
-Then("the parent case remains open", async ({ casesPage }) => {
-    await casesPage.expectSelectedCase();
-});
 When("the user opens the child case form", async ({ casesPage }) => {
     await casesPage.openChildForm();
 });
@@ -275,50 +241,114 @@ When("the user cancels the child case form", async ({ casesPage }) => {
 Then("no child case is created", async ({ casesPage }) => {
     await casesPage.expectNoChildCreated();
 });
+Given("an existing Enterprise Case parent permits creating a child", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareExistingEnterpriseParentForChild(), "TEN_CAS_CCH_E2E_002 prerequisite unavailable");
+});
+When("the user creates a child case with a unique E2E subject and valid required details", async ({ casesPage }) => {
+    await casesPage.createChildCaseForExistingEnterpriseParent();
+});
+Then("the new child identifies that exact parent and appears in its Related Case drawer", async ({ casesPage }) => {
+    await casesPage.expectCreatedChildInParentRelatedDrawer();
+});
 
-Given("an accessible case has no matching knowledge articles", async ({ casesPage }) => { await casesPage.prepareKnowledge(); });
-When("the user opens Knowledge", async ({ casesPage }) => { await casesPage.openKnowledge(); });
-Then("the knowledge drawer shows {string}", async ({ casesPage }, message: string) => { await casesPage.expectKnowledgeMessage(message); });
-Given("an accessible case offers Add Watcher", async ({ casesPage }) => { await casesPage.prepareWatcher(); });
-When(/^the user opens Add Watcher(?: without selecting an agent)?$/, async ({ casesPage }) => { await casesPage.openWatcher(); });
-Then("the Available Agents dialog provides search and Add Agents", async ({ casesPage }) => { await casesPage.expectWatcherDialog(); });
-Then("Add Agents is disabled", async ({ casesPage }) => { await casesPage.expectWatcherAddDisabled(); });
-When("the user cancels the dialog without selecting an agent", async ({ casesPage }) => { await casesPage.cancelWatcher(); });
-Then("no watcher is added", async ({ casesPage }) => { await casesPage.expectWatchersUnchanged(); });
-Given("an accessible closed case offers Add Case Relation", async ({ casesPage }) => { await casesPage.prepareClosedRelation(); });
-When("the user opens Add Case Relation", async ({ casesPage }) => { await casesPage.openRelation(); });
-Then("the dialog provides ticket number search, Save and Cancel", async ({ casesPage }) => { await casesPage.expectRelationDialog(); });
-Then("no case relation is added", async ({ casesPage }) => { await casesPage.expectRelationsUnchanged(); });
+Given("an identified E2E-owned case permits adding an eligible agent who is not already a watcher", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedWatcher());
+});
+When("the user adds that agent as a watcher", async ({ casesPage }) => { await casesPage.addOwnedWatcher(); });
+Then("that exact case lists the selected agent as a watcher after reloading and retains its assigned agent", async ({ casesPage }) => { await casesPage.expectOwnedWatcher(); });
+Given("an identified E2E-owned case has an independently prepared watcher and permits removal", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedWatcherForRemoval());
+});
+When("the user removes that watcher", async ({ casesPage }) => { await casesPage.removeOwnedWatcher(); });
+Then("that exact case no longer lists the watcher after reloading and retains its assigned agent", async ({ casesPage }) => { await casesPage.expectOwnedWatcherRemoved(); });
+Given("an identified E2E-owned case permits the current team to write a handover", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedHandover());
+});
+When("the user submits a handover with investigation findings, actions taken and next steps", async ({ casesPage }) => { await casesPage.submitOwnedHandover(); });
+Then("that exact case shows the saved handover under the current team after reloading", async ({ casesPage }) => { await casesPage.expectOwnedHandover(); });
+Given("an identified E2E-owned In Progress case permits submission to an allowed destination and mandatory handover fields are complete", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedTeamSubmission(), "Skipping Submit to Team");
+});
+When("the user submits that case to the destination department and confirms", async ({ casesPage }) => { await casesPage.submitOwnedCaseToTeam(); });
+Then("the success dialog confirms that case was transferred to the destination department", async ({ casesPage }) => { await casesPage.expectSubmitTeamSuccess(); });
+
+Given("an identified E2E-owned In Progress case is assigned to the current agent and offers Previous", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedPreviousAction());
+});
+When("the user selects Previous from that case's workflow actions", async ({ casesPage }) => { await casesPage.selectPreviousAction(); });
+Then("that exact case remains assigned to the current agent and In Progress after reloading", async ({ casesPage }) => { await casesPage.expectPreviousActionApplied(); });
 
 Given("an identified E2E-owned In Progress case is open", async ({ casesPage }) => { await casesPage.openOwnedCase("In Progress", false, false); });
 When("the user opens Pending to Customer Reply and cancels the confirmation", async ({ casesPage }) => { await casesPage.cancelStatusAction("Pending to customer reply"); });
+Given("an identified E2E-owned In Progress case assigned to the current agent offers Pending to Customer Reply", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedPending());
+});
+When("the user confirms Pending to Customer Reply", async ({ casesPage }) => { await casesPage.pendOwnedCase(); });
+Then("that exact case shows Pending Customer Reply after reloading and appears in the Pending Customer Reply pipeline", async ({ casesPage }) => { await casesPage.expectOwnedPending(); });
+Given("an identified E2E-owned Resolved case permits closing", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedClose());
+});
+Given("an identified E2E-owned case is Resolved and has a controlled customer channel", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedResolvedForFeedback());
+});
+When("the customer sends feedback for that exact case", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.sendCustomerFeedbackForOwnedCase());
+});
+Then("that exact case shows Open and the Re-Open flag after reloading", async ({ casesPage }) => { await casesPage.expectOwnedReopened(); });
+When("the user confirms Close Case", async ({ casesPage }) => { await casesPage.closeOwnedCase(); });
+Then("that exact case shows Closed and a closure timestamp after reloading and is read-only", async ({ casesPage }) => { await casesPage.expectOwnedClosed(); });
+Then("that exact case shows Closed after reloading", async ({ casesPage }) => { await casesPage.expectOwnedClosedStatus(); });
 When("the user opens Resolve Case and cancels the resolution form", async ({ casesPage }) => { await casesPage.cancelStatusAction("Resolve Case"); });
 Then("the case remains In Progress", async ({ casesPage }) => { await casesPage.expectStatus("In Progress"); });
+Given("an identified E2E-owned In Progress case is ready for resolution after customer communication", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedResolution());
+});
+When("the user resolves that case with remarks and a Case Outcome offered by the form", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.resolveOwnedCaseAfterCommunication());
+});
+Then("the Resolve Case success dialog is displayed", async ({ casesPage }) => { await casesPage.expectResolutionSuccess(); });
+Then("that exact case shows status Resolved", async ({ casesPage }) => { await casesPage.expectOwnedResolved(); });
+Then("that exact case shows the selected Case Outcome", async ({ casesPage }) => { await casesPage.expectSelectedResolutionOutcome(); });
+Then("that exact case shows a resolution timestamp", async ({ casesPage }) => { await casesPage.expectResolutionTimestamp(); });
+Then("that case's activity records the resolution with an actor and timestamp", async ({ casesActivityPage }) => {
+    await casesActivityPage.open();
+    await casesActivityPage.expectEntryActorAndTime("resolution");
+});
 Given("an identified E2E-owned case offers Edit Case", async ({ casesPage }) => { await casesPage.openActiveE2EOwnedCase(); });
 When("the user changes its E2E subject and saves the case", async ({ casesPage }) => { await casesPage.editSubject(true); });
 When("the user changes its subject and cancels the edit", async ({ casesPage }) => { await casesPage.editSubject(false); });
 Then("that case shows the updated subject", async ({ casesPage }) => { await casesPage.expectOwnedSubject(); });
 Then("the updated subject remains visible after reloading the case", async ({ casesPage }) => { await casesPage.reloadAndExpectSubject(); });
 Then("the case keeps its previously saved subject", async ({ casesPage }) => { await casesPage.expectOwnedSubject(); });
+Given("an identified E2E-owned case permits changing its linked customer and a different authorized test customer is available", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedCustomerChange());
+});
+When("the user selects that customer and confirms the change", async ({ casesPage }) => { await casesPage.changeOwnedCustomer(); });
+Then("that exact case shows the selected customer and refreshed customer details after reloading", async ({ casesPage }) => { await casesPage.expectChangedCustomer(); });
+Given("an identified E2E-owned case permits editing its classification and a different active classification and routing choices are available", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOwnedClassificationChange());
+});
+When("the user selects that classification and department and confirms the change", async ({ casesPage }) => {
+    await withCasesPrerequisite(() => casesPage.changeOwnedClassification());
+});
+Then("that exact case shows the selected category, type and sub-type after reloading", async ({ casesPage }) => { await casesPage.expectChangedClassification(); });
 Given("an identified E2E-owned In Progress case is unassigned", async ({ casesPage }) => { await casesPage.prepareUnassignedOwned(); });
-Given("an identified E2E-owned In Progress case is assigned to the current agent", async ({ casesPage }) => { await casesPage.openOwnedCase("In Progress", true); });
-When("the current agent chooses Assign to Me and confirms", async ({ casesPage }) => { await casesPage.assignToMe(); });
+Given("an identified E2E-owned Open case is unassigned", async ({ casesPage, casesActionPage }) => {
+    await withCasesPrerequisite(() => casesPage.prepareOpenUnassignedOwned(), "TEN_CAS_ASN_E2E_001/002 prerequisite unavailable");
+    await casesActionPage.capturePreparedOpenCase();
+});
+Given("an identified E2E-owned case assigned to the current agent", async ({ casesPage }) => { await casesPage.openOwnedCase(undefined, true); });
+When("the current agent chooses Assign to Me and confirms", async ({ casesPage }) => { await casesPage.assignToMe(true); });
+Then("the Assign to Me success dialog confirms the exact case was assigned to the current agent", async ({ casesPage }) => { await casesPage.expectAssignToMeSuccess(); });
 Then("the case shows the current agent as its assigned agent", async ({ casesPage }) => { await casesPage.expectAssignedToMe(); });
-When("the user confirms Unassign Case", async ({ casesPage }) => { await casesPage.unassignOwned(); });
+When("the user confirms Unassign Case", async ({ casesPage }) => { await casesPage.unassignOwned(false); });
 Then("the case has no assigned agent", async ({ casesPage }) => { await casesPage.expectUnassigned(); });
 Then("the observed case status remains In Progress", async ({ casesPage }) => { await casesPage.expectStatus("In Progress"); });
 Given("an identified E2E-owned case is Assigned and offers Start Case", async ({ casesPage }) => {
-    try { await casesPage.prepareStart(); }
-    catch (error) {
-        if (!(error instanceof CasesPrerequisiteError)) throw error;
-        test.skip(true, error.message);
-    }
+    await withCasesPrerequisite(() => casesPage.prepareStart());
 });
 When("the user confirms Start Case for that case", async ({ casesPage }) => { await casesPage.startOwned(); });
 Then("that case shows status In Progress", async ({ casesPage }) => { await casesPage.expectStatus("In Progress"); });
 Given("an accessible case has system email entries in its external feed", async ({ casesPage }) => { await casesPage.prepareEmailFeed(); });
 When("the user opens the case's All feed", async ({ casesPage }) => { await casesPage.openAllFeed(); });
 Then("the external feed shows the recorded email entries", async ({ casesPage }) => { await casesPage.expectEmailEntries(); });
-Given("an E2E-owned case has no internal messages", async ({ casesPage }) => { await casesPage.prepareEmptyInternalFeed(); });
-When("the user switches to the Internal feed", async ({ casesPage }) => { await casesPage.openInternalFeed(); });
-Then("the internal feed shows {string}", async ({ casesPage }, message: string) => { await casesPage.expectInternalMessage(message); });

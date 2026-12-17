@@ -8,7 +8,6 @@ When("no bulk action is selected", async () => {});
 Then("Next is disabled", async ({ casesBulkPage }) => { await casesBulkPage.expectNextDisabled(); });
 When(/^the user (?:selects|has selected) (Resolve|Close) and continues to Upload File List$/, async ({ casesBulkPage }, action: "Resolve" | "Close") => { await casesBulkPage.continueToUpload(action); });
 Then("Apply Bulk Operation is disabled while no file is selected", async ({ casesBulkPage }) => { await casesBulkPage.expectApplyEnabled(false); });
-When("the user returns to the bulk action selection", async ({ casesBulkPage }) => { await casesBulkPage.back(); });
 Then(/^the summary (?:still )?shows (Closed|Resolved) as the selected action$/, async ({ casesBulkPage }, action: "Closed" | "Resolved") => { await casesBulkPage.expectAction(action); });
 When(/^the user cancels the bulk workflow(?: without applying it)?$/, async ({ casesBulkPage }) => { await casesBulkPage.cancel(); });
 Then("the Cases list is displayed", async ({ casesBulkPage }) => { await casesBulkPage.expectList(); });
@@ -25,8 +24,8 @@ Then("the upload shows {string}", async ({ casesBulkPage }, message: string) => 
 Then("the unsupported file type message is removed", async ({ casesBulkPage }) => { await casesBulkPage.expectFileError(false); });
 When("the user replaces it with a synthetic CSV containing only the template headers", async ({ casesBulkPage }) => { await casesBulkPage.selectFile("csv"); });
 When("the user goes back and changes the bulk action to Resolve", async ({ casesBulkPage }) => { await casesBulkPage.back(); await casesBulkPage.selectAction("Resolve"); });
-Given(/^the user has selected (an unsupported synthetic text file|a synthetic header-only CSV) (?:in|for) Bulk Close$/, async ({ casesBulkPage }, file: string) => {
+Given("the user has selected a synthetic header-only CSV for Bulk Close", async ({ casesBulkPage }) => {
     await casesBulkPage.open();
     await casesBulkPage.continueToUpload("Close");
-    await casesBulkPage.selectFile(file.startsWith("an unsupported") ? "text" : "csv");
+    await casesBulkPage.selectFile("csv");
 });

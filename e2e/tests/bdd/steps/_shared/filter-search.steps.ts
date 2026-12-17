@@ -15,8 +15,11 @@ import {
 
 const { Given, When, Then } = createBdd(test);
 
+const isCasesListScenario = (tags: string[]) =>
+    tags.includes("@TEN_CAS_LST_E2E_001") || tags.includes("@TEN_CSK_LST_E2E_001");
+
 Given("a list page with search is open", async ({ page, pageContext, casesPage, $testInfo }) => {
-    if ($testInfo.tags.includes("@TEN_CAS_LST_E2E_001")) {
+    if (isCasesListScenario($testInfo.tags)) {
         await casesPage.navigateTo();
         return;
     }
@@ -68,7 +71,7 @@ When("the user searches for the first visible row {string}", async ({
     casesPage,
     $testInfo,
 }, field: string) => {
-    if ($testInfo.tags.includes("@TEN_CAS_LST_E2E_001")) {
+    if (isCasesListScenario($testInfo.tags)) {
         if (field !== "case_number") throw new Error("The Cases search contract expects case_number.");
         await casesPage.searchForFirstCaseNumber();
         return;
@@ -91,7 +94,7 @@ When("the user searches for the first visible row {string}", async ({
 });
 
 Then("the search returns matching rows", async ({ page, pageContext, usersPage, userGroupsPage, accessRolesPage, permissionSetsPage, usersCreatePage, workOrdersPage, surveyTemplateManagerPage, casesPage, $testInfo }) => {
-    if ($testInfo.tags.includes("@TEN_CAS_LST_E2E_001")) {
+    if (isCasesListScenario($testInfo.tags)) {
         await casesPage.expectMatchingSearchRows();
         return;
     }

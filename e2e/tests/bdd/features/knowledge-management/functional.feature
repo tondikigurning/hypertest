@@ -33,19 +33,19 @@ Feature: Knowledge Management — functional
     And the form shows "Description is required"
     And the form shows "Visibility is required"
 
-  @TEN_KMG_CRT_E2E_005 @regression @flow:TEN_KMG_CREATE_FLOW @type:ui-interaction
-  Scenario: Author cancels article creation before saving
-    Given the author is on the article creation Details step
-    When the author selects Cancel without submitting the form
-    Then the article creation wizard closes
-    And the article list is shown
-
   @TEN_KMG_CRT_E2E_003 @regression @flow:TEN_KMG_CREATE_FLOW @type:negative
   Scenario: Article content cannot advance when empty
     Given the author has completed article Details and is on the Content step
     When the author selects Next without adding content
     Then the Content step remains open
     And the form shows "Please add some content to proceed."
+
+  @TEN_KMG_CRT_E2E_005 @regression @flow:TEN_KMG_CREATE_FLOW @type:ui-interaction
+  Scenario: Author cancels article creation before saving
+    Given the author is on the article creation Details step
+    When the author selects Cancel without submitting the form
+    Then the article creation wizard closes
+    And the article list is shown
 
   @TEN_KMG_REV_E2E_001 @smoke @flow:TEN_KMG_REVIEW_FLOW @type:positive
   Scenario: Author submits a draft for approval

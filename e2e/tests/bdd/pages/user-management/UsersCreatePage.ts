@@ -1,3 +1,4 @@
+import { e2eEntity } from "../../utils/organization-options";
 /**
  * Page Object Model — User Management / Users create page.
  *
@@ -307,7 +308,7 @@ export class UsersCreatePage {
         await this.waitForEntityTableReady();
 
         const firstEntityCheckbox = this.entityTableRows
-            .first()
+            .filter({ has: this.page.getByText(e2eEntity(), { exact: true }) })
             .locator('[data-testid="selection-cell"]')
             .getByRole("checkbox");
         await firstEntityCheckbox.waitFor({ state: "visible", timeout: 20_000 });

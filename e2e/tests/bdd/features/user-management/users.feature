@@ -119,7 +119,7 @@ Feature: User Management — Users
     Then a loading indicator or spinner is visible before the results load
 
   @TEN_USR_LST_E2E_013 @regression @mock @flow:TEN_USR_LIST_FLOW @type:negative
-  Scenario: App handles token expiration gracefully when the users API returns 401
+  Scenario: Users page redirects to login or denies access when the API returns 401
     Given the users API is configured to return a 401 authentication error
     When the user navigates to the users list page
     Then the user is redirected to the login page or shown an access denied message

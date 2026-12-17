@@ -1,6 +1,6 @@
 # Feature: Case Management — Cases: editing
 # Owner PRD: docs/prd/case-management/cases.md
-# Production restriction: editing a case created with the configured customer reference
+# Production restriction: editing an E2E-owned case
 # is forbidden in production until a safe treatment is implemented and reviewed.
 # The target is an identified E2E-owned case; never mutate an arbitrary case.
 
@@ -25,9 +25,21 @@ Feature: Edit a case
     When the user opens and cancels the classification editor
     Then the case keeps its previously saved category, type and sub-type
 
+  @TEN_CAS_ECT_E2E_002 @smoke @production-restricted @flow:TEN_CAS_EDIT_CTS_FLOW @type:positive
+  Scenario: Save a new classification on an E2E case
+    Given an identified E2E-owned case permits editing its classification and a different active classification and routing choices are available
+    When the user selects that classification and department and confirms the change
+    Then that exact case shows the selected category, type and sub-type after reloading
+
+
   @TEN_CAS_CCT_E2E_001 @regression @flow:TEN_CAS_CHANGE_CUSTOMER_FLOW @type:ui-interaction
   Scenario: Cancel changing a case's linked customer
     Given an accessible case shows Customer Details
     When the user opens and cancels Change Customer
     Then the case remains linked to its previously selected customer
 
+  @TEN_CAS_CCT_E2E_002 @smoke @production-restricted @flow:TEN_CAS_CHANGE_CUSTOMER_FLOW @type:positive
+  Scenario: Change the customer linked to an E2E case
+    Given an identified E2E-owned case permits changing its linked customer and a different authorized test customer is available
+    When the user selects that customer and confirms the change
+    Then that exact case shows the selected customer and refreshed customer details after reloading

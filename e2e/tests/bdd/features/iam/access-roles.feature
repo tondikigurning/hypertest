@@ -96,7 +96,7 @@ Feature: IAM — Access Roles
     Then a loading indicator or spinner is visible before the results load
 
   @TEN_ACR_LST_E2E_011 @regression @mock @flow:TEN_ACR_LIST_FLOW @type:negative
-  Scenario: App handles token expiration gracefully when the access roles API returns 401
+  Scenario: Access roles page redirects to login or shows an authentication error when the API returns 401
     Given the access roles API is configured to return a 401 authentication error
     When the user navigates to the access roles list page
     Then the user is redirected to the login page or shown an auth error

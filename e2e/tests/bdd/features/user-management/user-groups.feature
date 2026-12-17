@@ -95,6 +95,12 @@ Feature: User Management - User Groups
 
   # ── TEN_UGP_CREATE_FLOW ─────────────────────────────────────────────
 
+  @TEN_UGP_CRT_E2E_003 @smoke @flow:TEN_UGP_CREATE_FLOW @type:positive
+  Scenario: Creating a user group with the first available domain type shows a success toast
+    Given the user is on the user groups list page
+    When the user fills and submits the create user group form with the first available domain type
+    Then the create user group success toast is shown
+
   @TEN_UGP_CRT_E2E_001 @regression @flow:TEN_UGP_CREATE_FLOW @type:ui-interaction
   Scenario: User can open and cancel the create user group dialog
     Given the user is on the user groups list page
@@ -108,12 +114,6 @@ Feature: User Management - User Groups
     When the user opens the create user group dialog
     And the user clicks save without filling required fields
     Then validation feedback is shown on required fields
-
-  @TEN_UGP_CRT_E2E_003 @smoke @flow:TEN_UGP_CREATE_FLOW @type:positive
-  Scenario: Operator creates a user group end-to-end across supported domain types
-    Given the user is on the user groups list page
-    When the user fills and submits the create user group form with the first available domain type
-    Then the create user group success toast is shown
 
   @TEN_UGP_CRT_E2E_004 @regression @mock @flow:TEN_UGP_CREATE_FLOW @type:negative
   Scenario: User group creation shows error when the API returns a 500 server error
@@ -167,16 +167,6 @@ Feature: User Management - User Groups
 
   # TEN_UGP_MANAGE_MEMBERS_FLOW
 
-  @TEN_UGP_MMB_E2E_001 @regression @flow:TEN_UGP_MANAGE_MEMBERS_FLOW @type:ui-interaction
-  Scenario: Manage Members can be opened and cancelled from the detail panel header
-    Given the user is on the user groups list page
-    And the user group detail panel is open
-    When the user opens the group membership dialog from the detail panel
-    Then the group membership dialog is visible
-    And the "Save Changes" button is disabled when no changes are made
-    When the user cancels the group membership dialog
-    Then the group membership dialog is not visible
-
   @TEN_UGP_MMB_E2E_002 @smoke @flow:TEN_UGP_MANAGE_MEMBERS_FLOW @type:positive
   Scenario: Operator adds a member to a newly created E2E user group
     Given the user is on the user groups list page
@@ -186,6 +176,16 @@ Feature: User Management - User Groups
     And the user adds the first available user from the membership dialog
     Then the group updated response modal is shown
     When the user closes the group updated response modal
+    Then the group membership dialog is not visible
+
+  @TEN_UGP_MMB_E2E_001 @regression @flow:TEN_UGP_MANAGE_MEMBERS_FLOW @type:ui-interaction
+  Scenario: Manage Members can be opened and cancelled from the detail panel header
+    Given the user is on the user groups list page
+    And the user group detail panel is open
+    When the user opens the group membership dialog from the detail panel
+    Then the group membership dialog is visible
+    And the "Save Changes" button is disabled when no changes are made
+    When the user cancels the group membership dialog
     Then the group membership dialog is not visible
 
   @TEN_UGP_MMB_E2E_003 @regression @flow:TEN_UGP_MANAGE_MEMBERS_FLOW @type:positive
@@ -207,14 +207,6 @@ Feature: User Management - User Groups
 
   # TEN_UGP_EDIT_FLOW
 
-  @TEN_UGP_EDT_E2E_001 @regression @flow:TEN_UGP_EDIT_FLOW @type:ui-interaction
-  Scenario: Edit user group dialog can be opened and cancelled from row actions
-    Given the user is on the user groups list page
-    When the user opens edit user group from the first row actions menu
-    Then the edit user group dialog is visible
-    When the user cancels the edit user group dialog
-    Then the edit user group dialog is not visible
-
   @TEN_UGP_EDT_E2E_002 @smoke @flow:TEN_UGP_EDIT_FLOW @type:positive
   Scenario: Operator renames an E2E user group via the edit dialog
     Given the user is on the user groups list page
@@ -222,6 +214,14 @@ Feature: User Management - User Groups
     When the user opens edit user group from the first E2E result row actions menu
     And the user updates the user group name and saves
     Then the edit user group success toast is shown
+
+  @TEN_UGP_EDT_E2E_001 @regression @flow:TEN_UGP_EDIT_FLOW @type:ui-interaction
+  Scenario: Edit user group dialog can be opened and cancelled from row actions
+    Given the user is on the user groups list page
+    When the user opens edit user group from the first row actions menu
+    Then the edit user group dialog is visible
+    When the user cancels the edit user group dialog
+    Then the edit user group dialog is not visible
 
   @TEN_UGP_EDT_E2E_003 @regression @mock @flow:TEN_UGP_EDIT_FLOW @type:negative
   Scenario: Edit user group shows error when the API returns a 500 server error
@@ -234,14 +234,6 @@ Feature: User Management - User Groups
 
   # TEN_UGP_DELETE_FLOW
 
-  @TEN_UGP_DEL_E2E_001 @regression @flow:TEN_UGP_DELETE_FLOW @type:ui-interaction
-  Scenario: Delete user group confirmation can be opened and cancelled from row actions
-    Given the user is on the user groups list page
-    When the user opens delete user group from the first row actions menu
-    Then the delete user group confirmation dialog is visible
-    When the user cancels the delete user group confirmation dialog
-    Then the delete user group confirmation dialog is not visible
-
   @TEN_UGP_DEL_E2E_002 @smoke @flow:TEN_UGP_DELETE_FLOW @type:positive
   Scenario: Operator deletes an E2E user group from row actions end-to-end
     Given the user is on the user groups list page
@@ -249,6 +241,14 @@ Feature: User Management - User Groups
     When the user opens delete user group from the first E2E result row actions menu
     And the user confirms the user group deletion
     Then the delete user group success toast is shown
+
+  @TEN_UGP_DEL_E2E_001 @regression @flow:TEN_UGP_DELETE_FLOW @type:ui-interaction
+  Scenario: Delete user group confirmation can be opened and cancelled from row actions
+    Given the user is on the user groups list page
+    When the user opens delete user group from the first row actions menu
+    Then the delete user group confirmation dialog is visible
+    When the user cancels the delete user group confirmation dialog
+    Then the delete user group confirmation dialog is not visible
 
   @TEN_UGP_DEL_E2E_003 @regression @mock @flow:TEN_UGP_DELETE_FLOW @type:negative
   Scenario: Delete user group shows error when the API returns a 500 server error
@@ -268,7 +268,7 @@ Feature: User Management - User Groups
     And the delete user group action is visible
 
   @TEN_UGP_DRT_E2E_002 @regression @flow:TEN_UGP_DETAILS_ROUTE_FLOW @type:negative
-  Scenario: Saving unchanged details currently returns backend validation error (needs investigation)
+  Scenario: Saving unchanged user group details shows an update error
     Given the user navigates to a valid user group details route
     When the user clicks save without changing details
     Then an update error is shown
@@ -284,7 +284,7 @@ Feature: User Management - User Groups
   # TEN_UGP_REDIRECT_BY_ID_FLOW
 
   @TEN_UGP_RID_E2E_001 @regression @flow:TEN_UGP_REDIRECT_BY_ID_FLOW @type:negative
-  Scenario: Base user group id route redirect is currently broken in STT
+  Scenario: User group ID route redirects to a not-found details page
     Given the user navigates to /user-management/user-groups/:id
     Then the app redirects to /iam/user-groups/:id/details
     And the redirected page shows not found

@@ -11,6 +11,7 @@ import { CasesActivityPage } from "../pages/case-management/CasesActivityPage";
 import { CasesEvidencePage } from "../pages/case-management/CasesEvidencePage";
 import { CasesActionPage } from "../pages/case-management/CasesActionPage";
 import { CasesEmailPage } from "../pages/case-management/CasesEmailPage";
+import { CasesInboundEmailPage } from "../pages/case-management/CasesInboundEmailPage";
 import { CasesRelationPage } from "../pages/case-management/CasesRelationPage";
 import { SurveyTemplateManagerPage } from "../pages/case-management/SurveyTemplateManagerPage";
 import { LoginPage } from "../pages/auth/LoginPage";
@@ -28,6 +29,7 @@ import { ReportTemplatesPage } from "../pages/reports/ReportTemplatesPage";
 import { KnowledgeManagementPage } from "../pages/knowledge-management/KnowledgeManagementPage";
 import type { ActivePage, PageContext } from "./page-context";
 import { startLivePreview } from "./live-preview";
+import { setOrganizationOptions } from "../utils/organization-options";
 
 type BddFixtures = {
     livePreview: void;
@@ -45,6 +47,7 @@ type BddFixtures = {
     casesEvidencePage: CasesEvidencePage;
     casesActionPage: CasesActionPage;
     casesEmailPage: CasesEmailPage;
+    casesInboundEmailPage: CasesInboundEmailPage;
     casesRelationPage: CasesRelationPage;
     workOrdersPage: WorkOrdersPage;
     workOrdersCreatePage: WorkOrdersCreatePage;
@@ -86,10 +89,16 @@ export const test = base.extend<BddFixtures>({
     network: [
         async ({ context, handlers, baseURL }, use, testInfo) => {
             const isMocked = testInfo.tags.includes("@mock");
+            if (testInfo.tags.includes("@bypass-e2e-data-safety")) {
+                const target = process.env.RUN_TARGET || baseURL;
+                const host = target ? new URL(target).hostname.toLowerCase() : "";
+                testInfo.skip(host !== "converge.stt1.hyperscal.com", `The E2E data-safety bypass is limited to STT1; received host "${host || "unknown"}".`);
+            }
             if (testInfo.tags.includes("@production-restricted")) {
-                const host = baseURL ? new URL(baseURL).hostname.toLowerCase() : "";
+                const target = process.env.RUN_TARGET || baseURL;
+                const host = target ? new URL(target).hostname.toLowerCase() : "";
                 const allowed = /^converge\.(?:dev|stt\d*|pp|qa\d*|uat\d*|staging)\.hyperscal\.com$/.test(host);
-                testInfo.skip(!allowed, "Case customer-data mutations require a recognized non-production target.");
+                testInfo.skip(!allowed, `Case customer-data mutations require a recognized non-production target; received host "${host || "unknown"}".`);
             }
             const isQuarantined = testInfo.tags.includes("@quarantine");
             const runQuarantined = process.env.RUN_QUARANTINE === "1";
@@ -104,10 +113,14 @@ export const test = base.extend<BddFixtures>({
                 await network.enable();
             }
 
-            await use(network);
-
-            if (isMocked) {
-                await network.disable();
+            if (testInfo.tags.includes("@organization-sky")) {
+                setOrganizationOptions({ entity: process.env.E2E_SKY_ENTITY?.trim() || "Sky Cable", msp: process.env.E2E_SKY_MSP?.trim() || "SKY", sky: true });
+            }
+            try {
+                await use(network);
+            } finally {
+                setOrganizationOptions();
+                if (isMocked) await network.disable();
             }
         },
         { auto: true },
@@ -149,12 +162,20 @@ export const test = base.extend<BddFixtures>({
     casesEvidencePage: async ({ page, casesPage }, use) => {
         await use(new CasesEvidencePage(page, casesPage));
     },
-    casesActionPage: async ({ page, casesPage }, use) => {
-        await use(new CasesActionPage(page, casesPage));
+    casesActionPage: async ({ page, casesPage }, use, testInfo) => {
+        const actions = new CasesActionPage(page, casesPage);
+        try { await use(actions); } finally {
+            if (!testInfo.tags.includes("@TEN_CSK_TRA_E2E_003") && !testInfo.tags.includes("@TEN_CAS_TRA_E2E_003")) {
+                await actions.cleanupOwnedTransfer();
+            }
+        }
     },
     casesEmailPage: async ({ page, casesPage }, use) => {
         const composer = new CasesEmailPage(page, casesPage);
         try { await use(composer); } finally { await composer.cleanup(); }
+    },
+    casesInboundEmailPage: async ({ page, casesPage }, use, testInfo) => {
+        await use(new CasesInboundEmailPage(page, casesPage, testInfo));
     },
     casesRelationPage: async ({ page, casesPage }, use) => {
         await use(new CasesRelationPage(page, casesPage));

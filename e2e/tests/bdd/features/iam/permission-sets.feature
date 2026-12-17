@@ -99,7 +99,7 @@ Feature: IAM — Permission Sets
     Then a loading indicator or spinner is visible before the results load
 
   @TEN_PMS_LST_E2E_011 @regression @mock @flow:TEN_PMS_LIST_FLOW @type:negative
-  Scenario: App handles token expiration gracefully when the permission sets API returns 401
+  Scenario: Permission sets page shows an authentication error or login redirect when the API returns 401
     Given the permission sets API is configured to return a 401 authentication error
     When the user navigates to the permission sets list page
     Then the permission sets page shows auth error or login redirect

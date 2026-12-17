@@ -31,19 +31,19 @@ Feature: User Authentication
     And they submit the login form
     Then they see an authentication error message
 
-  @TEN_AUT_LOG_E2E_003 @regression @flow:TEN_LOGIN_FLOW @type:ui-interaction
-  Scenario: Password visibility can be toggled
-    Given the user is on the login page
-    Then the password field is hidden
-    When they toggle password visibility
-    Then the password field is visible
-
   @TEN_AUT_LOG_E2E_004 @regression @flow:TEN_LOGIN_FLOW @type:negative
   Scenario: Empty login form shows per-field validation errors
     Given the user is on the login page
     When they submit an empty login form
     Then identifier validation is shown
     And password validation is shown
+
+  @TEN_AUT_LOG_E2E_003 @regression @flow:TEN_LOGIN_FLOW @type:ui-interaction
+  Scenario: Password visibility can be toggled
+    Given the user is on the login page
+    Then the password field is hidden
+    When they toggle password visibility
+    Then the password field is visible
 
   @TEN_AUT_LOG_E2E_005 @regression @mock @flow:TEN_LOGIN_FLOW @type:negative
   Scenario: Login shows error when the authentication API returns 500 server error
@@ -71,7 +71,7 @@ Feature: User Authentication
     Then they are redirected to the login page
 
   @TEN_AUT_LGO_E2E_002 @regression @mock @flow:TEN_LOGOUT_FLOW @type:negative
-  Scenario: Logout continues to redirects to login page even if logout API returns 500
+  Scenario: Logout redirects to the login page when the logout API returns 500
     Given the user is logged in
     And the logout API is configured to return a 500 server error
     When they log out

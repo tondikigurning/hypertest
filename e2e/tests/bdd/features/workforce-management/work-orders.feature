@@ -126,7 +126,7 @@ Feature: Workforce Management — Work Orders
     Then the application shows an error state
 
   @TEN_WKO_LST_E2E_013 @regression @mock @flow:TEN_WKO_LIST_FLOW @type:negative
-  Scenario: App handles token expiration gracefully when the work orders API returns 401
+  Scenario: Work orders page redirects to login or denies access when the API returns 401
     Given the work orders API is configured to return a 401 authentication error
     When the user navigates to the work orders list page
     Then the user is redirected to the login page or shown an access denied message
@@ -269,15 +269,6 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_CANCEL_FLOW ────────────────────────────────────────────────
   # Cancel is available across all enabled statuses (On Hold group, Unassigned final, Assigned final)
 
-  @TEN_WKO_CAN_E2E_001 @regression @flow:TEN_WKO_CANCEL_FLOW @type:ui-interaction
-  Scenario: Cancel work order confirmation dialog can be opened and cancelled
-    Given the user is on the work orders list page
-    When the user opens the first work order row actions menu
-    And the user clicks "Cancel" from the row actions menu
-    Then the cancel work order confirmation dialog is visible
-    When the user cancels the cancel work order dialog
-    Then the cancel work order confirmation dialog is not visible
-
   @TEN_WKO_CAN_E2E_002 @regression @mock @flow:TEN_WKO_CANCEL_FLOW @type:positive
   Scenario: Operator can cancel a work order from the row actions menu
     Given the user is on the work orders list page
@@ -286,6 +277,15 @@ Feature: Workforce Management — Work Orders
     And the user selects a cancellation category and reason
     And the user confirms the cancellation
     Then the success response shows the work order has been cancelled
+
+  @TEN_WKO_CAN_E2E_001 @regression @flow:TEN_WKO_CANCEL_FLOW @type:ui-interaction
+  Scenario: Cancel work order confirmation dialog can be opened and cancelled
+    Given the user is on the work orders list page
+    When the user opens the first work order row actions menu
+    And the user clicks "Cancel" from the row actions menu
+    Then the cancel work order confirmation dialog is visible
+    When the user cancels the cancel work order dialog
+    Then the cancel work order confirmation dialog is not visible
 
   @TEN_WKO_CAN_E2E_003 @regression @mock @flow:TEN_WKO_CANCEL_FLOW @type:negative
   Scenario: Cancel work order shows error when the API returns a 500 server error
@@ -300,15 +300,6 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_PRIORITY_FLOW ──────────────────────────────────────────────
   # Change Priority appears in the scheduling group of every enabled status except On Hold
 
-  @TEN_WKO_PRI_E2E_001 @regression @flow:TEN_WKO_PRIORITY_FLOW @type:ui-interaction
-  Scenario: Change Priority dialog can be opened and cancelled
-    Given the user is on the work orders list page
-    When the user opens the first work order row actions menu
-    And the user clicks "Change Priority" from the row actions menu
-    Then the change priority dialog is visible
-    When the user cancels the change priority dialog
-    Then the change priority dialog is not visible
-
   @TEN_WKO_PRI_E2E_002 @smoke @flow:TEN_WKO_PRIORITY_FLOW @type:positive
   Scenario: Operator can change work order priority from the row actions menu
     Given the user is on the work orders list page
@@ -318,6 +309,15 @@ Feature: Workforce Management — Work Orders
     And the user selects a new priority
     And the user confirms the priority change
     Then the success response shows the priority has been updated
+
+  @TEN_WKO_PRI_E2E_001 @regression @flow:TEN_WKO_PRIORITY_FLOW @type:ui-interaction
+  Scenario: Change Priority dialog can be opened and cancelled
+    Given the user is on the work orders list page
+    When the user opens the first work order row actions menu
+    And the user clicks "Change Priority" from the row actions menu
+    Then the change priority dialog is visible
+    When the user cancels the change priority dialog
+    Then the change priority dialog is not visible
 
   @TEN_WKO_PRI_E2E_003 @regression @mock @flow:TEN_WKO_PRIORITY_FLOW @type:negative
   Scenario: Change priority shows error when the API returns a 500 server error
@@ -333,16 +333,6 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_RESCHEDULE_FLOW ────────────────────────────────────────────
   # Reschedule appears in the scheduling group of every enabled status except On Hold
 
-  @TEN_WKO_RSC_E2E_001 @regression @flow:TEN_WKO_RESCHEDULE_FLOW @type:ui-interaction
-  Scenario: Reschedule dialog can be opened and cancelled
-    Given the user is on the work orders list page
-    When the user selects the "Assigned" pipeline tab
-    When the user opens the first work order row actions menu
-    And the user clicks "Reschedule" from the row actions menu
-    Then the reschedule work order dialog is visible
-    When the user cancels the reschedule dialog
-    Then the reschedule work order dialog is not visible
-
   @TEN_WKO_RSC_E2E_002 @smoke @flow:TEN_WKO_RESCHEDULE_FLOW @type:positive
   Scenario: Operator can reschedule a work order from the row actions menu
     Given the user is on the work orders list page
@@ -352,6 +342,16 @@ Feature: Workforce Management — Work Orders
     And the user selects a reschedule category and reason
     And the user confirms the reschedule
     Then the success response shows the work order has been rescheduled
+
+  @TEN_WKO_RSC_E2E_001 @regression @flow:TEN_WKO_RESCHEDULE_FLOW @type:ui-interaction
+  Scenario: Reschedule dialog can be opened and cancelled
+    Given the user is on the work orders list page
+    When the user selects the "Assigned" pipeline tab
+    When the user opens the first work order row actions menu
+    And the user clicks "Reschedule" from the row actions menu
+    Then the reschedule work order dialog is visible
+    When the user cancels the reschedule dialog
+    Then the reschedule work order dialog is not visible
 
   @TEN_WKO_RSC_E2E_003 @regression @mock @flow:TEN_WKO_RESCHEDULE_FLOW @type:negative
   Scenario: Reschedule shows error when the API returns a 500 server error
@@ -367,6 +367,15 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_REQUEUE_FLOW ──────────────────────────────────────────────
   # Requeue only appears when status is On Hold
 
+  @TEN_WKO_RSM_E2E_002 @smoke @flow:TEN_WKO_REQUEUE_FLOW @type:positive
+  Scenario: Operator can requeue an On Hold work order
+    Given the user is on the work orders list page
+    When the user selects the "On Hold" pipeline tab
+    When the user opens the first work order row actions menu
+    And the user clicks "Requeue" from the row actions menu
+    And the user confirms the requeue action
+    Then the success response shows the work order has been requeued
+
   @TEN_WKO_RSM_E2E_001 @regression @flow:TEN_WKO_REQUEUE_FLOW @type:ui-interaction
   Scenario: Requeue dialog can be opened and cancelled from On Hold pipeline
     Given the user is on the work orders list page
@@ -376,15 +385,6 @@ Feature: Workforce Management — Work Orders
     Then the requeue work order confirmation dialog is visible
     When the user cancels the requeue dialog
     Then the requeue work order confirmation dialog is not visible
-
-  @TEN_WKO_RSM_E2E_002 @smoke @flow:TEN_WKO_REQUEUE_FLOW @type:positive
-  Scenario: Operator can requeue an On Hold work order
-    Given the user is on the work orders list page
-    When the user selects the "On Hold" pipeline tab
-    When the user opens the first work order row actions menu
-    And the user clicks "Requeue" from the row actions menu
-    And the user confirms the requeue action
-    Then the success response shows the work order has been requeued
 
   @TEN_WKO_RSM_E2E_003 @regression @mock @flow:TEN_WKO_REQUEUE_FLOW @type:negative
   Scenario: Requeue shows error when the API returns a 500 server error
@@ -399,16 +399,6 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_ASSIGN_FLOW ────────────────────────────────────────────────
   # Assign appears only on Unassigned pipeline (requires manualAssignWO flag)
 
-  @TEN_WKO_ASN_E2E_001 @regression @flow:TEN_WKO_ASSIGN_FLOW @type:ui-interaction
-  Scenario: Assign technician dialog can be opened and cancelled from Unassigned pipeline
-    Given the user is on the work orders list page
-    When the user selects the "Unassigned" pipeline tab
-    When the user opens the first work order row actions menu
-    And the user clicks "Assign" from the row actions menu
-    Then the assign technician dialog is visible
-    When the user cancels the assign technician dialog
-    Then the assign technician dialog is not visible
-
   @TEN_WKO_ASN_E2E_002 @smoke @flow:TEN_WKO_ASSIGN_FLOW @type:positive
   Scenario: Operator can assign a technician to an unassigned work order
     Given the user is on the work orders list page
@@ -419,6 +409,16 @@ Feature: Workforce Management — Work Orders
     And the user selects the first available technician
     And the user confirms the assign action
     Then the success response shows the work order has been assigned
+
+  @TEN_WKO_ASN_E2E_001 @regression @flow:TEN_WKO_ASSIGN_FLOW @type:ui-interaction
+  Scenario: Assign technician dialog can be opened and cancelled from Unassigned pipeline
+    Given the user is on the work orders list page
+    When the user selects the "Unassigned" pipeline tab
+    When the user opens the first work order row actions menu
+    And the user clicks "Assign" from the row actions menu
+    Then the assign technician dialog is visible
+    When the user cancels the assign technician dialog
+    Then the assign technician dialog is not visible
 
   @TEN_WKO_ASN_E2E_003 @regression @mock @flow:TEN_WKO_ASSIGN_FLOW @type:negative
   Scenario: Assign technician shows error when the API returns a 500 server error
@@ -435,16 +435,6 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_REASSIGN_FLOW ──────────────────────────────────────────────
   # Reassign Technician appears on Assigned/In Progress/Rescheduled pipelines
 
-  @TEN_WKO_RAS_E2E_001 @regression @flow:TEN_WKO_REASSIGN_FLOW @type:ui-interaction
-  Scenario: Reassign technician dialog can be opened and cancelled from Assigned pipeline
-    Given the user is on the work orders list page
-    When the user selects the "Assigned" pipeline tab
-    When the user opens the first work order row actions menu
-    And the user clicks "Reassign Technician" from the row actions menu
-    Then the reassign technician dialog is visible
-    When the user cancels the reassign technician dialog
-    Then the reassign technician dialog is not visible
-
   @TEN_WKO_RAS_E2E_002 @smoke @flow:TEN_WKO_REASSIGN_FLOW @type:positive
   Scenario: Operator can reassign a technician from the Assigned pipeline
     Given the user is on the work orders list page
@@ -454,6 +444,16 @@ Feature: Workforce Management — Work Orders
     And the user selects the first available technician
     And the user confirms the reassign action
     Then the success response shows the work order has been reassigned
+
+  @TEN_WKO_RAS_E2E_001 @regression @flow:TEN_WKO_REASSIGN_FLOW @type:ui-interaction
+  Scenario: Reassign technician dialog can be opened and cancelled from Assigned pipeline
+    Given the user is on the work orders list page
+    When the user selects the "Assigned" pipeline tab
+    When the user opens the first work order row actions menu
+    And the user clicks "Reassign Technician" from the row actions menu
+    Then the reassign technician dialog is visible
+    When the user cancels the reassign technician dialog
+    Then the reassign technician dialog is not visible
 
   @TEN_WKO_RAS_E2E_003 @regression @mock @flow:TEN_WKO_REASSIGN_FLOW @type:negative
   Scenario: Reassign technician shows error when the API returns a 500 server error
@@ -469,6 +469,15 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_UNASSIGN_FLOW ──────────────────────────────────────────────
   # Requeue on Assigned/In Progress/Rescheduled pipelines (unassign action)
 
+  @TEN_WKO_UAS_E2E_002 @smoke @flow:TEN_WKO_UNASSIGN_FLOW @type:positive
+  Scenario: Operator can unassign a work order from the Assigned pipeline
+    Given the user is on the work orders list page
+    When the user selects the "Assigned" pipeline tab
+    When the user opens the first work order row actions menu
+    And the user clicks "Requeue" from the row actions menu
+    And the user confirms the unassign action
+    Then the success response shows the work order has been unassigned
+
   @TEN_WKO_UAS_E2E_001 @regression @flow:TEN_WKO_UNASSIGN_FLOW @type:ui-interaction
   Scenario: Unassign confirmation dialog can be opened and cancelled from Assigned pipeline
     Given the user is on the work orders list page
@@ -478,15 +487,6 @@ Feature: Workforce Management — Work Orders
     Then the unassign work order confirmation dialog is visible
     When the user cancels the unassign dialog
     Then the unassign work order confirmation dialog is not visible
-
-  @TEN_WKO_UAS_E2E_002 @smoke @flow:TEN_WKO_UNASSIGN_FLOW @type:positive
-  Scenario: Operator can unassign a work order from the Assigned pipeline
-    Given the user is on the work orders list page
-    When the user selects the "Assigned" pipeline tab
-    When the user opens the first work order row actions menu
-    And the user clicks "Requeue" from the row actions menu
-    And the user confirms the unassign action
-    Then the success response shows the work order has been unassigned
 
   @TEN_WKO_UAS_E2E_003 @regression @mock @flow:TEN_WKO_UNASSIGN_FLOW @type:negative
   Scenario: Unassign shows error when the API returns a 500 server error
@@ -501,16 +501,6 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_TRANSFER_FLOW ──────────────────────────────────────────────
   # Transfer to Partner appears on all enabled statuses except On Hold
 
-  @TEN_WKO_TRF_E2E_001 @regression @flow:TEN_WKO_TRANSFER_FLOW @type:ui-interaction
-  Scenario: Transfer to Partner dialog can be opened and cancelled
-    Given the user is on the work orders list page
-    When the user selects the "Assigned" pipeline tab
-    When the user opens the first work order row actions menu
-    And the user clicks "Transfer to Partner" from the row actions menu
-    Then the transfer to partner dialog is visible
-    When the user cancels the transfer to partner dialog
-    Then the transfer to partner dialog is not visible
-
   @TEN_WKO_TRF_E2E_002 @smoke @flow:TEN_WKO_TRANSFER_FLOW @type:positive
   Scenario: Operator can transfer a work order to a partner
     Given the user is on the work orders list page
@@ -520,6 +510,16 @@ Feature: Workforce Management — Work Orders
     And the user selects the first available partner
     And the user confirms the transfer
     Then the success response shows the work order has been transferred
+
+  @TEN_WKO_TRF_E2E_001 @regression @flow:TEN_WKO_TRANSFER_FLOW @type:ui-interaction
+  Scenario: Transfer to Partner dialog can be opened and cancelled
+    Given the user is on the work orders list page
+    When the user selects the "Assigned" pipeline tab
+    When the user opens the first work order row actions menu
+    And the user clicks "Transfer to Partner" from the row actions menu
+    Then the transfer to partner dialog is visible
+    When the user cancels the transfer to partner dialog
+    Then the transfer to partner dialog is not visible
 
   @TEN_WKO_TRF_E2E_003 @regression @mock @flow:TEN_WKO_TRANSFER_FLOW @type:negative
   Scenario: Transfer to partner shows error when the API returns a 500 server error
@@ -535,16 +535,6 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_ONHOLD_FLOW ────────────────────────────────────────────────
   # On Hold appears in the final-actions group of Assigned/In Progress/Rescheduled pipelines
 
-  @TEN_WKO_OHD_E2E_001 @regression @flow:TEN_WKO_ONHOLD_FLOW @type:ui-interaction
-  Scenario: On Hold dialog can be opened and cancelled from Assigned pipeline
-    Given the user is on the work orders list page
-    When the user selects the "Assigned" pipeline tab
-    When the user opens the first work order row actions menu
-    And the user clicks "On Hold" from the row actions menu
-    Then the on hold work order dialog is visible
-    When the user cancels the on hold dialog
-    Then the on hold work order dialog is not visible
-
   @TEN_WKO_OHD_E2E_002 @smoke @flow:TEN_WKO_ONHOLD_FLOW @type:positive
   Scenario: Operator can put a work order on hold from the Assigned pipeline
     Given the user is on the work orders list page
@@ -554,6 +544,16 @@ Feature: Workforce Management — Work Orders
     And the user selects an on hold category and reason
     And the user confirms the on hold action
     Then the success response shows the work order is on hold
+
+  @TEN_WKO_OHD_E2E_001 @regression @flow:TEN_WKO_ONHOLD_FLOW @type:ui-interaction
+  Scenario: On Hold dialog can be opened and cancelled from Assigned pipeline
+    Given the user is on the work orders list page
+    When the user selects the "Assigned" pipeline tab
+    When the user opens the first work order row actions menu
+    And the user clicks "On Hold" from the row actions menu
+    Then the on hold work order dialog is visible
+    When the user cancels the on hold dialog
+    Then the on hold work order dialog is not visible
 
   @TEN_WKO_OHD_E2E_003 @regression @mock @flow:TEN_WKO_ONHOLD_FLOW @type:negative
   Scenario: On hold shows error when the API returns a 500 server error
@@ -569,15 +569,6 @@ Feature: Workforce Management — Work Orders
   # ── TEN_WKO_RETURN_FLOW ────────────────────────────────────────────────
   # Return WO appears on Unassigned, Assigned, and On Hold pipelines; hidden for Repair job types
 
-  @TEN_WKO_RTN_E2E_001 @regression @flow:TEN_WKO_RETURN_FLOW @type:ui-interaction
-  Scenario: Return WO confirmation dialog can be opened and cancelled
-    Given the user is on the work orders list page
-    When the user selects the "Unassigned" pipeline tab
-    When the user clicks "Return WO" from any visible row
-    Then the return work order confirmation dialog is visible
-    When the user cancels the return work order dialog
-    Then the return work order confirmation dialog is not visible
-
   @TEN_WKO_RTN_E2E_002 @smoke @flow:TEN_WKO_RETURN_FLOW @type:positive
   Scenario: Operator can return a work order from the row actions menu
     Given the user is on the work orders list page
@@ -586,6 +577,15 @@ Feature: Workforce Management — Work Orders
     And the user enters return remarks
     And the user confirms the return action
     Then the success response shows the work order has been returned
+
+  @TEN_WKO_RTN_E2E_001 @regression @flow:TEN_WKO_RETURN_FLOW @type:ui-interaction
+  Scenario: Return WO confirmation dialog can be opened and cancelled
+    Given the user is on the work orders list page
+    When the user selects the "Unassigned" pipeline tab
+    When the user clicks "Return WO" from any visible row
+    Then the return work order confirmation dialog is visible
+    When the user cancels the return work order dialog
+    Then the return work order confirmation dialog is not visible
 
   @TEN_WKO_RTN_E2E_003 @regression @mock @flow:TEN_WKO_RETURN_FLOW @type:negative
   Scenario: Return WO shows error when the API returns a 500 server error
@@ -604,15 +604,6 @@ Feature: Workforce Management — Work Orders
   # The user selects one or more rows and submits.
   # Uses real data — no mocking needed for the happy path.
 
-  @TEN_WKO_SPL_E2E_001 @regression @flow:TEN_WKO_SPLIT_FLOW @type:ui-interaction
-  Scenario: Split Work Order dialog can be opened and cancelled
-    Given the user is on the work orders list page
-    When the user selects the "In Progress" pipeline tab
-    When the user clicks "Split Work Order" from any visible row
-    Then the split work order dialog is visible
-    When the user cancels the split work order dialog
-    Then the split work order dialog is not visible
-
   @TEN_WKO_SPL_E2E_002 @smoke @flow:TEN_WKO_SPLIT_FLOW @type:positive
   Scenario: Operator can split a work order by selecting a job option
     Given the user is on the work orders list page
@@ -621,6 +612,15 @@ Feature: Workforce Management — Work Orders
     And the user selects the first available split job option
     And the user clicks Submit for split
     Then the success response shows the work order has been split
+
+  @TEN_WKO_SPL_E2E_001 @regression @flow:TEN_WKO_SPLIT_FLOW @type:ui-interaction
+  Scenario: Split Work Order dialog can be opened and cancelled
+    Given the user is on the work orders list page
+    When the user selects the "In Progress" pipeline tab
+    When the user clicks "Split Work Order" from any visible row
+    Then the split work order dialog is visible
+    When the user cancels the split work order dialog
+    Then the split work order dialog is not visible
 
   @TEN_WKO_SPL_E2E_003 @regression @mock @flow:TEN_WKO_SPLIT_FLOW @type:negative
   Scenario: Split work order shows error when the API returns a 500 server error

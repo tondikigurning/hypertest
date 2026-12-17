@@ -15,7 +15,7 @@ export class CasesActivityPage {
         return this.root.locator("p:has(+ div span)");
     }
 
-    async prepare(): Promise<void> { await this.cases.openOwnedCase(); }
+    async prepare(): Promise<void> { await this.cases.openAccessibleCase(); }
     async open(): Promise<void> {
         if (!(await this.root.isVisible().catch(() => false))) {
             await this.page.locator("button").filter({ has: this.page.locator("i.i-timeline-event-text") }).click();
@@ -24,9 +24,18 @@ export class CasesActivityPage {
     }
     async prepareWithEntries(): Promise<void> { await this.prepare(); await this.open(); await expect(this.entries().first()).toBeVisible(); }
     async prepareStatusChange(): Promise<void> {
-        await this.prepareWithEntries();
-        const found = await this.findEntry(/changed Case Status from .+ to .+/i);
-        if (!found) throw new CasesPrerequisiteError("The selected case has no visible status-change activity.");
+        for (const pipeline of ["Assigned", "In Progress"]) {
+            try {
+                await this.cases.openFirstAccessibleCaseFromPipeline(pipeline);
+            } catch (error) {
+                if (!(error instanceof CasesPrerequisiteError)) throw error;
+                continue;
+            }
+            await this.open();
+            await expect(this.entries().first()).toBeVisible();
+            if (await this.findEntry(/changed Case Status from .+ to .+/i)) return;
+        }
+        throw new CasesPrerequisiteError("No visible status-change activity was found on accessible cases in the Assigned or In Progress pipelines.");
     }
     async prepareMultiplePages(): Promise<void> {
         await this.prepareWithEntries();
@@ -42,8 +51,15 @@ export class CasesActivityPage {
         return false;
     }
     async expectViewEntry(): Promise<void> { await expect(this.root.getByText(/opened and viewed the case/i).first()).toBeVisible(); }
-    async expectEntryActorAndTime(kind: "view" | "status"): Promise<void> {
-        const text = kind === "view" ? /opened and viewed the case/i : /changed Case Status from .+ to .+/i;
+    async expectEntryActorAndTime(kind: "view" | "status" | "resolution"): Promise<void> {
+        const text = kind === "view"
+            ? /opened and viewed the case/i
+            : kind === "resolution"
+                ? /resolved|changed Case Status from .+ to (?:Resolved|Solved)/i
+                : /changed Case Status from .+ to .+/i;
+        if (kind === "resolution" && !(await this.findEntry(text))) {
+            throw new Error("No case resolution activity entry was found.");
+        }
         const entry = this.root.getByText(text).first().locator("..");
         await expect(entry.locator("span").first()).toContainText(/\d{1,2}\s+\w+\s+\d{4}.*\d{1,2}:\d{2}/);
         const actor = entry.locator("span").last();

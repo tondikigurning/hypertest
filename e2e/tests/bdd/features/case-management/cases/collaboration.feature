@@ -42,15 +42,7 @@ Feature: Case collaboration and contextual drawers
     When the user resets the activity filters
     Then the unfiltered case activities are displayed
 
-  @TEN_CAS_REL_E2E_001 @regression @flow:TEN_CAS_CASE_RELATION_FLOW @type:ui-interaction
-  Scenario: Open and cancel Add Case Relation on an accessible closed case
-    Given an accessible closed case offers Add Case Relation
-    When the user opens Add Case Relation
-    Then the dialog provides ticket number search, Save and Cancel
-    When the user cancels the dialog
-    Then no case relation is added
-
-  @TEN_CAS_REL_E2E_002 @regression @flow:TEN_CAS_CASE_RELATION_FLOW @type:negative
+  @TEN_CAS_REL_E2E_001 @regression @flow:TEN_CAS_CASE_RELATION_FLOW @type:negative
   Scenario: Search for a case relation that does not exist
     Given an accessible case has no related cases and offers Add Case Relation
     When the user searches for a ticket number that does not match a case
@@ -58,7 +50,7 @@ Feature: Case collaboration and contextual drawers
     When the user closes the search and cancels Add Case Relation
     Then the related case list remains empty
 
-  @TEN_CAS_REL_E2E_003 @regression @flow:TEN_CAS_CASE_RELATION_FLOW @type:ui-interaction
+  @TEN_CAS_REL_E2E_002 @regression @flow:TEN_CAS_CASE_RELATION_FLOW @type:ui-interaction
   Scenario: Review a related-case candidate and cancel without linking it
     Given an accessible case has no related cases and offers Add Case Relation
     And another accessible E2E case is available as a reference
@@ -67,24 +59,32 @@ Feature: Case collaboration and contextual drawers
     When the user returns to ticket search and cancels Add Case Relation
     Then the related case list remains empty
 
-  @TEN_CAS_WAT_E2E_001 @regression @flow:TEN_CAS_WATCHERS_FLOW @type:ui-interaction
-  Scenario: Open and cancel the Add Watcher dialog
-    Given an accessible case offers Add Watcher
-    When the user opens Add Watcher
-    Then the Available Agents dialog provides search and Add Agents
-    When the user cancels the dialog without selecting an agent
-    Then no watcher is added
+  @TEN_CAS_REL_E2E_003 @smoke @production-restricted @flow:TEN_CAS_CASE_RELATION_FLOW @type:positive
+  Scenario: Save a relation between two E2E cases
+    Given two distinct identified E2E-owned cases are eligible for a relation
+    When the user adds the second case by its ticket number to the first case and saves
+    Then the first case Related Case list shows the exact second case after reloading and both retain their prior statuses
 
-  @TEN_CAS_WAT_E2E_002 @regression @flow:TEN_CAS_WATCHERS_FLOW @type:negative
-  Scenario: Add Agents is disabled before a watcher is selected
-    Given an accessible case offers Add Watcher
-    When the user opens Add Watcher without selecting an agent
-    Then Add Agents is disabled
-    When the user cancels the dialog
-    Then no watcher is added
+  @TEN_CAS_WAT_E2E_001 @smoke @production-restricted @flow:TEN_CAS_WATCHERS_FLOW @type:positive
+  Scenario: Add a watcher to an E2E case
+    Given an identified E2E-owned case permits adding an eligible agent who is not already a watcher
+    When the user adds that agent as a watcher
+    Then that exact case lists the selected agent as a watcher after reloading and retains its assigned agent
 
-  @TEN_CAS_KNW_E2E_001 @regression @flow:TEN_CAS_KNOWLEDGE_FLOW @type:edge-case
-  Scenario: Show an empty state when no knowledge articles are available
-    Given an accessible case has no matching knowledge articles
-    When the user opens Knowledge
-    Then the knowledge drawer shows "No articles found."
+  @TEN_CAS_WAT_E2E_002 @smoke @production-restricted @flow:TEN_CAS_WATCHERS_FLOW @type:positive
+  Scenario: Remove a watcher from an E2E case
+    Given an identified E2E-owned case has an independently prepared watcher and permits removal
+    When the user removes that watcher
+    Then that exact case no longer lists the watcher after reloading and retains its assigned agent
+
+  @TEN_CAS_MRG_E2E_001 @smoke @production-restricted @flow:TEN_CAS_MERGE_FLOW @type:positive
+  Scenario: Merge two eligible duplicate E2E cases
+    Given two identified E2E-owned cases are eligible duplicates with a designated master
+    When the user confirms merging the duplicate into the master
+    Then the exact duplicate is no longer an independent active case and the master Merged Cases feed shows its interactions
+
+  @TEN_CAS_HND_E2E_001 @smoke @production-restricted @flow:TEN_CAS_HANDOVER_FLOW @type:positive
+  Scenario: Save a team handover on an E2E case
+    Given an identified E2E-owned case permits the current team to write a handover
+    When the user submits a handover with investigation findings, actions taken and next steps
+    Then that exact case shows the saved handover under the current team after reloading

@@ -80,7 +80,8 @@ function run(label, cli, args, capture = false) {
 try {
   run("E2E typecheck", require.resolve("typescript/bin/tsc"), ["-p", "tsconfig.json"]);
   const config = "--config=playwright.bdd.config.ts";
-  run("BDD generation", join(dirname(require.resolve("playwright-bdd")), "cli", "index.js"), [config]);
+  const generationTags = ids.length ? ["--tags", ids.map((id) => `@${id}`).join(" or ")] : [];
+  run("BDD generation", join(dirname(require.resolve("playwright-bdd")), "cli", "index.js"), [config, ...generationTags]);
   const grep = ids.length ? ["--grep", "(?:^|\\s)@(?:" + ids.join("|") + ")(?=\\s|$)"] : [];
   const report = JSON.parse(run("Playwright collection", require.resolve("@playwright/test/cli"), [
     "test", config, "--list", "--no-deps", "--reporter=json", ...grep,

@@ -49,6 +49,10 @@ if (STORAGE_STATE_FILE && !path.isAbsolute(STORAGE_STATE_FILE)) {
     throw new Error("STORAGE_STATE must be an absolute path");
 }
 const AUTH_FILE = STORAGE_STATE_FILE || process.env.SETUP_AUTH_FILE || path.join(import.meta.dirname, "playwright/.auth/user.json");
+const SKY_AUTH_FILE = STORAGE_STATE_FILE || process.env.SETUP_SKY_AUTH_FILE ||
+    (process.env.SETUP_AUTH_FILE
+        ? path.join(path.dirname(process.env.SETUP_AUTH_FILE), "auth-sky.json")
+        : path.join(import.meta.dirname, "playwright/.auth/sky-user.json"));
 const BDD_STEPS = ["tests/bdd/steps/**/*.ts", "tests/bdd/fixtures/**/*.ts"];
 const BDD_REPORT_DIR = process.env.REPORT_DIR || path.join(import.meta.dirname, "playwright-report", "bdd");
 const BDD_OUTPUT_DIR = process.env.OUTPUT_DIR || path.join(import.meta.dirname, "test-results", "bdd");
@@ -57,9 +61,12 @@ const selectedFeatures: string[] | undefined = process.env.BDD_FEATURES
     : undefined;
 const authFeature = "tests/bdd/features/auth/";
 const orgFeature = "tests/bdd/features/organization-management/";
+const skyFeature = "tests/bdd/features/case-management-sky/";
 const authFeatures = selectedFeatures?.filter((file) => file.startsWith(authFeature)) ?? [`${authFeature}**/*.feature`];
 const orgFeatures = selectedFeatures?.filter((file) => file.startsWith(orgFeature)) ?? [`${orgFeature}**/*.feature`];
-const BDD_FEATURES = selectedFeatures?.filter((file) => !file.startsWith(authFeature) && !file.startsWith(orgFeature))
+const skyFeatures = selectedFeatures?.filter((file) => file.startsWith(skyFeature)) ?? [`${skyFeature}**/*.feature`];
+const BDD_FEATURES = selectedFeatures?.filter((file) =>
+    !file.startsWith(authFeature) && !file.startsWith(orgFeature) && !file.startsWith(skyFeature))
     ?? [
         "tests/bdd/features/_components/**/*.feature",
         "tests/bdd/features/user-management/**/*.feature",
@@ -126,6 +133,13 @@ export default defineConfig({
             name: "setup",
             testMatch: /tests[\\/]bdd[\\/]setup[\\/]auth\.setup\.ts/,
             use: { ...devices["Desktop Chrome"], viewport: EVIDENCE_SIZE },
+            metadata: { authProfile: "default" },
+        },
+        {
+            name: "setup-sky",
+            testMatch: /tests[\\/]bdd[\\/]setup[\\/]auth\.setup\.ts/,
+            use: { ...devices["Desktop Chrome"], viewport: EVIDENCE_SIZE },
+            metadata: { authProfile: "sky" },
         },
 
         // ── 2. Auth BDD — clean browser context (no storageState) ───────────────────
@@ -153,6 +167,21 @@ export default defineConfig({
                 storageState: AUTH_FILE,
             },
             dependencies: STORAGE_STATE_FILE ? [] : ["setup"],
+        }] : []),
+
+        ...(skyFeatures.length ? [{
+            ...defineBddProject({
+                name: "bdd-chromium-sky",
+                ...(preflightDir ? { outputDir: path.join(preflightDir, "bdd-chromium-sky") } : {}),
+                features: skyFeatures,
+                steps: BDD_STEPS,
+            }),
+            use: {
+                ...devices["Desktop Chrome"],
+                viewport: EVIDENCE_SIZE,
+                storageState: SKY_AUTH_FILE,
+            },
+            dependencies: STORAGE_STATE_FILE ? [] : ["setup-sky"],
         }] : []),
 
         // ── 4. Organization Management (dedicated) ──────────────────────────────

@@ -1,3 +1,4 @@
+import { e2eEntity } from "../../utils/organization-options";
 /** POM — /user-management/users (pipeline, table, filters, detail panel, dialogs). */
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
@@ -312,15 +313,15 @@ export class UsersPage {
         const needsEntitySelection = await entityDropdown.isVisible({ timeout: 5_000 }).catch(() => false);
 
         if (!needsEntitySelection) {
-            // Entity already selected — directory should be unlocked.
-            return true;
+            // Do not silently use a different preselected entity.
+            return await dlg.getByText(e2eEntity(), { exact: true }).isVisible().catch(() => false);
         }
 
         await expect(entityDropdown).toBeEnabled({ timeout: 20_000 });
         await entityDropdown.click();
 
         // ComboBox renders options as role="option" inside a PopoverContent.
-        const firstOption = this.page.getByRole("option").first();
+        const firstOption = this.page.getByRole("option", { name: e2eEntity(), exact: true });
         const hasOption = await firstOption.isVisible({ timeout: 10_000 }).catch(() => false);
         if (!hasOption) {
             await this.page.keyboard.press("Escape");

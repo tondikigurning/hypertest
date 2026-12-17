@@ -13,7 +13,7 @@
 | TEN_CAS_INBOUND_CASE_FLOW | Create and enrich a case from an inbound interaction, including unknown sender reply | case-management/cases/integrations.feature | pending |
 | TEN_CAS_MASS_ISSUE_FLOW | Link reports to a confirmed mass issue | case-management/cases/integrations.feature | pending |
 | TEN_CAS_CHANGE_CUSTOMER_FLOW | Relink a case and refresh customer data | case-management/cases/editing.feature | written |
-| TEN_CAS_VIEW_FEEDS_FLOW | Read external and internal interaction history for the case origin | case-management/cases/communications.feature | written |
+| TEN_CAS_VIEW_FEEDS_FLOW | Read external and internal interaction history for the case origin | case-management/cases/communications.feature | pending |
 | TEN_CAS_SEND_EMAIL_FLOW | Send customer email and observe the resulting history and audit | case-management/cases/communications.feature | written |
 | TEN_CAS_LIVE_CHAT_FLOW | Receive and handle a live chat and its alerts | case-management/cases/communications.feature | pending |
 | TEN_CAS_IVR_CALL_FLOW | Receive an IVR case, handle call and notes, or observe RNA | case-management/cases/communications.feature | pending |
@@ -30,7 +30,7 @@
 | TEN_CAS_SUBMIT_DEPARTMENT_FLOW | Transfer or advance/return a case through allowed departments | case-management/cases/assignment.feature | pending |
 | TEN_CAS_AUTO_ASSIGN_FLOW | Route and assign by profile, availability and capacity, or retain open queue | case-management/cases/assignment.feature | written |
 | TEN_CAS_PENDING_REPLY_FLOW | Request customer information and freeze timers; return to open on reply | case-management/cases/lifecycle.feature | written |
-| TEN_CAS_RESOLVE_FLOW | Resolve with remarks and notify the customer | case-management/cases/lifecycle.feature | written |
+| TEN_CAS_RESOLVE_FLOW | Resolve with remarks and notify the customer | case-management/cases/lifecycle.feature | pending |
 | TEN_CAS_CLOSE_FLOW | Close a resolved case and preserve a read-only final state | case-management/cases/lifecycle.feature | written |
 | TEN_CAS_REOPEN_FLOW | Reopen or re-engage a resolved case | case-management/cases/lifecycle.feature | pending |
 | TEN_CAS_CANCEL_FLOW | Cancel an abandoned chat or IVR case | case-management/cases/lifecycle.feature | written |
@@ -38,7 +38,7 @@
 | TEN_CAS_EDIT_CTS_FLOW | Change classification and apply workflow implications | case-management/cases/editing.feature | written |
 | TEN_CAS_CREATE_CHILD_FLOW | Create an independently tracked child linked to its parent | case-management/cases/assignment.feature | written |
 | TEN_CAS_VIEW_WORKFLOW_FLOW | Inspect the current and possible workflow steps | case-management/cases/assignment.feature | written |
-| TEN_CAS_ENDORSE_WFM_FLOW | Endorse an eligible case and see its linked work order | case-management/cases/integrations.feature | written |
+| TEN_CAS_ENDORSE_WFM_FLOW | Endorse an eligible case and see its linked work order | case-management/cases/integrations.feature | pending |
 | TEN_CAS_SLA_ESCALATION_FLOW | Track SLA/OLA health and breach escalation | case-management/cases/lifecycle.feature | written |
 
 ## Gaps
@@ -65,3 +65,6 @@
 - E25's Bulk Resolve template headers and header-only file selection/removal behavior, E28's email draft validation/discard, and E32's transfer-review Back behavior are observed but not explicitly specified in the active PRD. Record these observations through the PRD workflow and clarify intended validation; a header-only file enabling Apply does not establish server acceptance.
 - E35's unsupported-file feedback and selected-file retention when switching bulk action, E39–E40's status/permission-specific email restrictions, and E37's activity filtering are observed behaviors not explicitly specified in the active PRD. Propose the observations through the PRD workflow and clarify intended restrictions, especially supervisor access under PRD_CAS_096; the inspected account's role is unknown.
 - PRD_CAS_108/157–159 uses Healthy, At Risk and Breach; E44's SLA Status filter listed Healthy, Unhealthy and Breached. Whether Unhealthy corresponds to At Risk and whether filter values map to the source health states are unverified. Clarify the mapping and inspect controlled threshold cases.
+- PRD_CAS_087/107/182/217/222: E47 observed required Case Outcome and Reason markers, but no resolution was submitted. Status persistence, outcome values/persistence, resolution timestamp, stopped SLA, audit entry and customer email remain unverified; OQ-10 is open. Investigate with an E2E-owned In Progress case and a safe notification destination, and clarify Case Outcome intent.
+- PRD_CAS_118/199: Manager denial and Supervisor resolution without assignment are source requirements but have not been observed. Verify with suitable role accounts and an E2E-owned In Progress case.
+- PRD_CAS_087/088: the source uses Resolved for the resolution transition and Solved elsewhere; their relationship in the case UI remains unresolved. Confirm the intended label before treating either term as equivalent.

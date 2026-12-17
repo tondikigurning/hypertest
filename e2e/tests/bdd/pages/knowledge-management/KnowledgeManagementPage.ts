@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { e2eValue } from "../../utils/e2e-test-data";
+import { e2eEntity } from "../../utils/organization-options";
 
 const STATUS_TABS = [
     "Published",
@@ -17,7 +18,7 @@ const FIRST_VERSION_CONTENT = "Check the connection status and follow the standa
 const UPDATED_VERSION_CONTENT = "Check the modem status and record the outcome before escalating.";
 const REVISION_COMMENT = "Please add the connection checks completed before the escalation guidance.";
 const ARTICLE_DESCRIPTION = "Troubleshooting steps for checking a service connection issue.";
-const ARTICLE_CATEGORY = "Converge - Complaint > Service > No Connection";
+const ARTICLE_CATEGORY = `${e2eEntity()} - Complaint > Service > No Connection`;
 
 type ArticleStatus = "Draft" | "Pending Approval" | "Needs Revision" | "Published" | "Superseded" | "Archived";
 
@@ -51,7 +52,7 @@ export class KnowledgeManagementPage {
 
     async selectConvergeEntity(): Promise<void> {
         await this.page.getByTestId("dropdown-entity").click();
-        await this.page.getByRole("menuitem", { name: "Converge", exact: true }).click();
+        await this.page.getByRole("menuitem", { name: e2eEntity(), exact: true }).click();
     }
 
     async expectCategoryEnabled(): Promise<void> {
@@ -753,7 +754,7 @@ export class KnowledgeManagementPage {
     }
 
     private assertOwnedTitle(title: string): void {
-        if (!title.startsWith("E2E knowledge article ")) {
+        if (!/^E2E knowledge article\s/i.test(title)) {
             throw new Error("Knowledge Management mutations require a tracked E2E-owned article title.");
         }
     }

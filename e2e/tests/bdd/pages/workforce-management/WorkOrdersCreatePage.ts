@@ -1,3 +1,4 @@
+import { e2eEntity, e2eMsp } from "../../utils/organization-options";
 /**
  * POM — Work Orders create wizard.
  * Route: /workforce-management/work-orders/create
@@ -176,47 +177,28 @@ export class WorkOrdersCreatePage {
         }
     }
 
-    /** Select the Converge MSP — skip if already autofilled. */
+    /** Select the configured MSP, or retain it if already selected. */
     async selectMspConverge(): Promise<void> {
         const mspTrigger = this.page.locator('[data-testid="dropdown-msp"]');
         const currentText = await mspTrigger.textContent().catch(() => "");
-        if (currentText && !/select msp/i.test(currentText)) return;
+        if (currentText?.trim() === e2eMsp()) return;
 
         await mspTrigger.waitFor({ state: "attached", timeout: 10_000 });
         await mspTrigger.click({ force: true });
-        await this.page.waitForTimeout(800);
-        await this.page.evaluate(() => {
-            // Pick first menuitem not in sidebar
-            const items: any = document.querySelectorAll('[role="menuitem"],[role="option"]');
-            for (const item of items) {
-                if (!item.closest('[data-slot="sidebar-menu-button"]')) {
-                    (item as HTMLElement).click();
-                    return;
-                }
-            }
-        });
-        await this.page.waitForTimeout(300);
+        await this.page.getByRole("menuitem", { name: e2eMsp(), exact: true })
+            .or(this.page.getByRole("option", { name: e2eMsp(), exact: true })).click();
     }
 
-    /** Select entity matching MSP value. Skips if already autofilled. */
+    /** Select the configured entity, or retain it if already selected. */
     async selectFirstEntity(): Promise<void> {
         const entityTrigger = this.page.locator('[data-testid="dropdown-endorse_to_entity"]');
         const currentText = await entityTrigger.textContent().catch(() => "");
-        if (currentText && !/select entity/i.test(currentText)) return;
+        if (currentText?.trim() === e2eEntity()) return;
 
         await entityTrigger.waitFor({ state: "attached", timeout: 10_000 });
         await entityTrigger.click({ force: true });
-        await this.page.waitForTimeout(1000);
-        await this.page.evaluate(() => {
-            const items: any = document.querySelectorAll('[role="menuitem"],[role="option"]');
-            for (const item of items) {
-                if (!item.closest('[data-slot="sidebar-menu-button"]')) {
-                    (item as HTMLElement).click();
-                    return;
-                }
-            }
-        });
-        await this.page.waitForTimeout(500);
+        await this.page.getByRole("menuitem", { name: e2eEntity(), exact: true })
+            .or(this.page.getByRole("option", { name: e2eEntity(), exact: true })).click();
     }
 
     /** Select the first available time slot on the Scheduling step. */

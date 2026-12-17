@@ -96,7 +96,7 @@ export class MessageTemplatesPage {
         const count = await this.table.rows.count();
         for (let index = 0; index < count; index++) {
             const name = (await this.table.rows.nth(index).locator("td").first().innerText()).trim();
-            if (name.startsWith("E2E ")) {
+            if (/^E2E\s/i.test(name)) {
                 this.selectedTemplateName = name;
                 return name;
             }
@@ -753,7 +753,7 @@ export class MessageTemplatesPage {
                 const isDefault = /^(true|yes)$/i.test((await row.locator("td").nth(4).innerText()).trim());
                 const values = await Promise.all([1, 2, 3].map(async (column) => (await row.locator("td").nth(column).innerText()).trim()));
                 const matchesTarget = !targetValues || values.every((value, valueIndex) => value === targetValues[valueIndex]);
-                if (name.startsWith("E2E ") && isDefault && matchesTarget) names.push(name);
+                if (/^E2E\s/i.test(name) && isDefault && matchesTarget) names.push(name);
             }
 
             const range = (await this.pageRange.textContent())?.trim() ?? "";

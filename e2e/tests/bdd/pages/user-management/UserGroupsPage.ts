@@ -1,3 +1,4 @@
+import { e2eEntity } from "../../utils/organization-options";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { ConfirmModalComponent } from "../../components/ConfirmModalComponent";
@@ -517,7 +518,7 @@ export class UserGroupsPage {
       const openMenu = this.page.locator('[role="menu"][data-state="open"]').first();
       const noOptionsVisible = await openMenu.getByText(/no options found/i).isVisible().catch(() => false);
       if (!noOptionsVisible) {
-        await openMenu.getByRole("menuitem").first().click();
+        await openMenu.getByRole("menuitem", { name: e2eEntity(), exact: true }).click();
         await this.page.waitForTimeout(200);
       } else {
         await this.page.keyboard.press("Escape");
@@ -554,7 +555,7 @@ export class UserGroupsPage {
       const openMenu = this.page.locator('[role="menu"][data-state="open"]').first();
       const noOptionsVisible = await openMenu.getByText(/no options found/i).isVisible().catch(() => false);
       if (!noOptionsVisible) {
-        await openMenu.getByRole("menuitem").first().click();
+        await openMenu.getByRole("menuitem", { name: e2eEntity(), exact: true }).click();
         await this.page.waitForTimeout(200);
       } else {
         await this.page.keyboard.press("Escape");

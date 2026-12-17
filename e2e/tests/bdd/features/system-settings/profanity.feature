@@ -132,7 +132,7 @@ Feature: System Settings — Profanity Settings
   # ── TEN_PRF_FILTER_TOGGLE_FLOW ────────────────────────────────────────
 
   @TEN_PRF_FTG_E2E_001 @smoke @flow:TEN_PRF_FILTER_TOGGLE_FLOW @type:positive
-  Scenario: Operator disables the profanity filter and restores it
+  Scenario: Toggle the profanity filter and restore its original state
     Given the user is on the profanity settings page
     And the profanity filter status is recorded
     When the user toggles the profanity filter switch
@@ -191,16 +191,6 @@ Feature: System Settings — Profanity Settings
 
   # ── TEN_PRF_EDIT_FLOW ─────────────────────────────────────────────────
 
-  @TEN_PRF_EDT_E2E_001 @regression @flow:TEN_PRF_EDIT_FLOW @type:ui-interaction
-  Scenario: Edit dialog can be opened and cancelled without changing the word
-    Given the user is on the profanity settings page
-    And the manage word/phrase panel is open
-    And an E2E profanity word is available
-    When the user opens the edit dialog for the first E2E word
-    And the user cancels the edit word dialog
-    Then the edit word dialog is not visible
-    And the word is unchanged in the word list
-
   @TEN_PRF_EDT_E2E_002 @smoke @flow:TEN_PRF_EDIT_FLOW @type:positive
   Scenario: Operator updates an E2E profanity word
     Given the user is on the profanity settings page
@@ -210,6 +200,16 @@ Feature: System Settings — Profanity Settings
     And the user updates the word to a new unique E2E value
     Then the profanity word updated toast is shown
     And the updated profanity word appears in the word list
+
+  @TEN_PRF_EDT_E2E_001 @regression @flow:TEN_PRF_EDIT_FLOW @type:ui-interaction
+  Scenario: Edit dialog can be opened and cancelled without changing the word
+    Given the user is on the profanity settings page
+    And the manage word/phrase panel is open
+    And an E2E profanity word is available
+    When the user opens the edit dialog for the first E2E word
+    And the user cancels the edit word dialog
+    Then the edit word dialog is not visible
+    And the word is unchanged in the word list
 
   @TEN_PRF_EDT_E2E_003 @regression @flow:TEN_PRF_EDIT_FLOW @type:negative
   Scenario: Edit rejects a word containing invalid characters
@@ -223,6 +223,16 @@ Feature: System Settings — Profanity Settings
 
   # ── TEN_PRF_DELETE_FLOW ───────────────────────────────────────────────
 
+  @TEN_PRF_DEL_E2E_002 @smoke @flow:TEN_PRF_DELETE_FLOW @type:positive
+  Scenario: Operator deletes an E2E profanity word
+    Given the user is on the profanity settings page
+    And the manage word/phrase panel is open
+    And an E2E profanity word is available
+    When the user opens the delete confirmation for the first E2E word
+    And the user confirms the delete profanity word
+    Then the profanity word deleted toast is shown
+    And the deleted profanity word is no longer in the word list
+
   @TEN_PRF_DEL_E2E_001 @regression @flow:TEN_PRF_DELETE_FLOW @type:ui-interaction
   Scenario: Delete confirmation can be cancelled and keeps the word
     Given the user is on the profanity settings page
@@ -233,16 +243,6 @@ Feature: System Settings — Profanity Settings
     When the user cancels the delete profanity word confirmation
     Then the delete profanity word confirmation is not visible
     And the word remains in the word list
-
-  @TEN_PRF_DEL_E2E_002 @smoke @flow:TEN_PRF_DELETE_FLOW @type:positive
-  Scenario: Operator deletes an E2E profanity word
-    Given the user is on the profanity settings page
-    And the manage word/phrase panel is open
-    And an E2E profanity word is available
-    When the user opens the delete confirmation for the first E2E word
-    And the user confirms the delete profanity word
-    Then the profanity word deleted toast is shown
-    And the deleted profanity word is no longer in the word list
 
   @TEN_PRF_DEL_E2E_003 @regression @mock @flow:TEN_PRF_DELETE_FLOW @type:negative
   Scenario: Delete shows an error toast when the API returns 500 server error

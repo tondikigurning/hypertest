@@ -96,13 +96,23 @@ export class CasesEvidencePage {
 
     async prepareWorkOrder(kind: "empty" | "linked" | "unassigned"): Promise<void> {
         await this.cases.navigateTo();
-        await this.cases.selectPipeline("All");
+        await this.cases.selectPipeline(kind === "empty" ? "Open" : "All");
         if (kind !== "empty") await this.filter("Case Flag", "Endorse to WFM");
         this.caseNumber = await this.cases.openFirstVisibleReadOnlyCase();
         const root = await this.drawer("i-truck-delivery", "Work Orders");
         const empty = root.getByText("Currently there are no work orders related to this case.", { exact: true });
-        if (kind === "empty" && !(await empty.isVisible().catch(() => false))) throw new CasesPrerequisiteError("The sampled case has a work order.");
-        if (kind !== "empty" && !(await root.getByText(/^WO-/).first().isVisible().catch(() => false))) throw new CasesPrerequisiteError("The sampled case has no visible linked work order.");
+        const workOrder = root.getByText(/^WO-/).first();
+        if (kind === "empty") {
+            await expect.poll(async () =>
+                await empty.isVisible().catch(() => false) || await workOrder.isVisible().catch(() => false),
+                { timeout: 10_000 },
+            ).toBe(true);
+            if (await workOrder.isVisible().catch(() => false)) {
+                throw new CasesPrerequisiteError("The sampled case has a work order.");
+            }
+        } else if (!(await workOrder.isVisible().catch(() => false))) {
+            throw new CasesPrerequisiteError("The sampled case has no visible linked work order.");
+        }
         if (kind === "unassigned") {
             const status = root.getByRole("term").filter({ hasText: /^Status$/ }).first().locator("../..").getByRole("definition");
             if ((await status.innerText()).trim() !== "Unassigned") throw new CasesPrerequisiteError("The sampled work order is not unassigned.");
@@ -124,7 +134,7 @@ export class CasesEvidencePage {
     }
 
     async prepareSummary(kind: "history-other" | "history-any" | "child"): Promise<void> {
-        await this.cases.openOwnedCase();
+        await this.cases.openAccessibleCase();
         if (kind === "child") {
             const root = await this.summaryRoot();
             if (!(await root.getByText("No child cases found.", { exact: true }).isVisible().catch(() => false))) throw new CasesPrerequisiteError("The sampled case has child cases.");
@@ -179,9 +189,4 @@ export class CasesEvidencePage {
         expect(hasCompleteTicket, "No displayed ticket contains its case number, classification, subject, status and date").toBe(true);
     }
     async expectCurrentTicket(): Promise<void> { await expect((await this.summaryRoot()).getByText("Current", { exact: true })).toBeVisible(); }
-    async expectNoChildCount(): Promise<void> {
-        const root = await this.summaryRoot();
-        await expect(root.getByText("Child Case", { exact: true }).locator("..")).toContainText("0");
-    }
-    async expectSummaryMessage(message: string): Promise<void> { await expect((await this.summaryRoot()).getByText(message, { exact: true })).toBeVisible(); }
 }

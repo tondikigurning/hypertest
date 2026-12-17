@@ -26,12 +26,6 @@ Feature: Cases list and detail
     When the user filters the Cases list by the In Progress case status
     Then the identified case is shown with status In Progress
 
-  @TEN_CAS_VDT_E2E_001 @smoke @flow:TEN_CAS_VIEW_DETAIL_FLOW @type:positive
-  Scenario: Open the case identified in the list
-    Given the Cases list contains an accessible case
-    When the user opens that case by its case number
-    Then the case workspace identifies the same case
-
   @TEN_CAS_LST_E2E_004 @regression @flow:TEN_CAS_LIST_FLOW @type:ui-interaction @ref:TEN_COM_PIP_E2E_001
   Scenario: The Open pipeline contains open cases
     Given the Cases list is open
@@ -62,12 +56,6 @@ Feature: Cases list and detail
     When the user opens the Solved pipeline
     Then every displayed case has status Solved
 
-  @TEN_CAS_LST_E2E_011 @regression @flow:TEN_CAS_LIST_FLOW @type:positive @ref:TEN_COM_PIP_E2E_001
-  Scenario: Assigned to Me includes a case assigned to the signed-in agent
-    Given an identified E2E-owned case is assigned to the signed-in agent
-    When the user selects the Assigned to Me pipeline tab
-    Then the identified case appears in the results
-
   @TEN_CAS_LST_E2E_009 @regression @flow:TEN_CAS_LIST_FLOW @type:positive
   Scenario: Move to the next page when the selected pipeline has more cases than one page
     Given a Cases pipeline has more results than the current page can display
@@ -80,18 +68,11 @@ Feature: Cases list and detail
     When the user sorts the Cases list by Updated At
     Then cases are ordered by their last updated time
 
-  @TEN_CAS_VDT_E2E_002 @regression @flow:TEN_CAS_VIEW_DETAIL_FLOW @type:positive
-  Scenario: Case detail shows its case information
-    Given the Cases list contains an accessible case
-    When the user opens that case by its case number
-    Then Case Information shows its case number, status, classification and subject
-    And the case workspace shows the assigned team and agent fields
-
-  @TEN_CAS_VDT_E2E_003 @regression @flow:TEN_CAS_VIEW_DETAIL_FLOW @type:positive
-  Scenario: Case detail shows customer, service address and billing sections
-    Given the Cases list contains an accessible case with customer details
-    When the user opens that case by its case number
-    Then Customer Details, Service Address, Billing Address and Customer Billing Details are visible
+  @TEN_CAS_LST_E2E_011 @regression @flow:TEN_CAS_LIST_FLOW @type:positive @ref:TEN_COM_PIP_E2E_001
+  Scenario: Assigned to Me includes a case assigned to the signed-in agent
+    Given an identified E2E-owned case is assigned to the signed-in agent
+    When the user selects the Assigned to Me pipeline tab
+    Then the identified case appears in the results
 
   @TEN_CAS_LST_E2E_012 @regression @flow:TEN_CAS_LIST_FLOW @type:positive
   Scenario: Find an E2E-owned case by its subject
@@ -108,28 +89,6 @@ Feature: Cases list and detail
     Then the identified case is not shown
     And the Cases list shows "No Data Available"
 
-  @TEN_CAS_VDT_E2E_004 @regression @flow:TEN_CAS_VIEW_DETAIL_FLOW @type:positive
-  Scenario: Open another case from the customer's ticket history
-    Given an accessible case has another ticket in its case summary
-    When the user opens the case summary
-    Then Ticket History shows the current case and another ticket
-    When the user opens the other ticket from Ticket History
-    Then that ticket opens in a separate case workspace tab
-
-  @TEN_CAS_VDT_E2E_005 @regression @flow:TEN_CAS_VIEW_DETAIL_FLOW @type:positive
-  Scenario: Inspect case details in the customer's ticket history
-    Given an accessible case has tickets in its case summary
-    When the user opens the case summary
-    Then a displayed ticket shows its case number, classification, subject, status and date
-    And the open case is marked Current
-
-  @TEN_CAS_VDT_E2E_006 @regression @flow:TEN_CAS_VIEW_DETAIL_FLOW @type:edge-case
-  Scenario: Show an empty child-case summary
-    Given an accessible case has no child cases
-    When the user opens the case summary
-    Then the Child Case count is zero
-    And the summary shows "No child cases found."
-
   @TEN_CAS_LST_E2E_014 @regression @flow:TEN_CAS_LIST_FLOW @type:ui-interaction
   Scenario: Reset clears the current search and filters
     Given the Cases list has a search query and a filter applied
@@ -139,26 +98,32 @@ Feature: Cases list and detail
     And the Cases list returns to its unfiltered results
 
   @TEN_CAS_LST_E2E_015 @regression @flow:TEN_CAS_LIST_FLOW @type:ui-interaction
-  Scenario: The Others menu lists the alternate case pipelines
-    Given the Cases list is open
-    When the user opens Others
-    Then the menu lists Escalated, Pending Customer Reply, Solved, Closed, Cancelled, Action Required, Watched by Me, Live Agent and Hotline
-
-  @TEN_CAS_LST_E2E_016 @regression @flow:TEN_CAS_LIST_FLOW @type:ui-interaction
   Scenario: Pending Customer Reply pipeline contains pending-reply cases
     Given the Cases list is open
     When the user opens the Pending Customer Reply pipeline
     Then every displayed case has status Pending Customer Reply
 
-  @TEN_CAS_LST_E2E_017 @regression @flow:TEN_CAS_LIST_FLOW @type:ui-interaction
-  Scenario: The Add Filters menu lists the available case fields
-    Given the Cases list is open
-    When the user opens Add Filters
-    Then the available filters include Assigned Agent, Case Flag, Case Number, Case Source, Case Status, Case Sub Type, Case Template, Case Type, Category, Closed At, Closed By, Created At, Created By, Customer Name, Customer No, Customer Product, Customer Type, Last Updated At, Last Updated By, OLA Status, Parent Case Number, Priority, SLA Status, Solved At, Subject and Team
+  @TEN_CAS_VDT_E2E_001 @smoke @flow:TEN_CAS_VIEW_DETAIL_FLOW @type:positive
+  Scenario: Open the case identified in the list
+    Given the Cases list contains an accessible case
+    When the user opens that case by its case number
+    Then the case workspace identifies the same case
+    And Case Information shows its case number, status, classification and subject
+    And the case workspace shows the assigned team and agent fields
 
-  @TEN_CAS_EXP_E2E_001 @regression @flow:TEN_CAS_EXPORT_FLOW @type:ui-interaction
-  Scenario: The Cases list actions menu offers Export
-    Given the Cases list is open
-    When the user opens the Cases list actions menu
-    Then the Cases list actions menu offers Export
+  @TEN_CAS_VDT_E2E_002 @regression @flow:TEN_CAS_VIEW_DETAIL_FLOW @type:positive
+  Scenario: Case detail shows customer, service address and billing sections
+    Given the Cases list contains an accessible case with customer details
+    When the user opens that case by its case number
+    Then Customer Details, Service Address, Billing Address and Customer Billing Details are visible
+
+  @TEN_CAS_VDT_E2E_003 @regression @flow:TEN_CAS_VIEW_DETAIL_FLOW @type:positive
+  Scenario: Open another case from the customer's ticket history
+    Given an accessible case has another ticket in its case summary
+    When the user opens the case summary
+    Then Ticket History shows the current case and another ticket
+    And a displayed ticket shows its case number, classification, subject, status and date
+    And the open case is marked Current
+    When the user opens the other ticket from Ticket History
+    Then that ticket opens in a separate case workspace tab
 

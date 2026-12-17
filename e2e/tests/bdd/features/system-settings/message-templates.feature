@@ -50,7 +50,7 @@ Feature: System Settings — Message Templates
     And the unfiltered template list is restored
 
   @TEN_MTP_LST_E2E_005 @regression @flow:TEN_MTP_LIST_FLOW @type:ui-interaction
-  Scenario: Filter templates by name
+  Scenario: Filter templates by a partial name using Contains All
     Given the user is on the Message Templates page
     And an E2E-owned template with a known name is available
     When the user applies the Template Name filter using Contains All and part of that name
@@ -193,6 +193,14 @@ Feature: System Settings — Message Templates
 
   # ── TEN_MTP_DELETE_FLOW ────────────────────────────────────────────────────
 
+  @TEN_MTP_DEL_E2E_002 @smoke @flow:TEN_MTP_DELETE_FLOW @type:positive
+  Scenario: Delete an E2E-owned non-default template
+    Given the user is on the Message Templates page
+    And an E2E-owned non-default template is available
+    When the user confirms deletion of that template
+    Then the deletion completes successfully
+    And the exact E2E-owned template is no longer in the list after refresh
+
   @TEN_MTP_DEL_E2E_001 @regression @flow:TEN_MTP_DELETE_FLOW @type:ui-interaction
   Scenario: Cancel deletion and keep the E2E-owned template
     Given the user is on the Message Templates page
@@ -201,11 +209,3 @@ Feature: System Settings — Message Templates
     And the user cancels the deletion
     Then the confirmation closes
     And the exact E2E-owned template remains in the list
-
-  @TEN_MTP_DEL_E2E_002 @smoke @flow:TEN_MTP_DELETE_FLOW @type:positive
-  Scenario: Delete an E2E-owned non-default template
-    Given the user is on the Message Templates page
-    And an E2E-owned non-default template is available
-    When the user confirms deletion of that template
-    Then the deletion completes successfully
-    And the exact E2E-owned template is no longer in the list after refresh

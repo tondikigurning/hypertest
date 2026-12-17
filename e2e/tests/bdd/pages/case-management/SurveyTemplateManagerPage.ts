@@ -1,3 +1,4 @@
+import { e2eEntity } from "../../utils/organization-options";
 import type { Download, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { FilterComponent } from "../../components/FilterComponent";
@@ -228,7 +229,7 @@ export class SurveyTemplateManagerPage {
         await this.page.getByPlaceholder("Fill description for the template").fill(TEMPLATE_DESCRIPTION);
 
         await this.selectFirstOption("Choose Domain");
-        await this.selectFirstOption("Choose Entity", "Converge");
+        await this.selectFirstOption("Choose Entity", e2eEntity());
 
         await this.page.getByRole("button", { name: "Add new rule" }).last().click();
         await this.page.locator('input[id^="question_header_report_text"]').first().fill(questionHeader);
@@ -380,21 +381,6 @@ export class SurveyTemplateManagerPage {
 
     async findFirstTemplateWithResponses(): Promise<string | null> {
         await this.navigateTo();
-        const fixtureName = process.env.E2E_SURVEY_REPORT_TEMPLATE_NAME?.trim();
-        if (fixtureName) {
-            if (!(await this.searchTemplateByName(fixtureName))) {
-                throw new Error("The configured survey report fixture is missing.");
-            }
-            const card = this.cardFor(fixtureName);
-            await expect(card).toHaveCount(1);
-            await card.click();
-            this.selectedTemplateName = fixtureName;
-            await expect(this.previewTitle(fixtureName)).toBeVisible();
-            await this.ensureReportsTabActive();
-            await this.waitForReportOutcome();
-            await expect(this.responseAnalysis, "The configured survey report fixture needs responses").toBeVisible();
-            return fixtureName;
-        }
         const visited = new Set<string>();
         while (true) {
             const cardCount = await this.templateCards.count();

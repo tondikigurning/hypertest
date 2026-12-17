@@ -97,7 +97,7 @@ Feature: Organization Management — Organizations & Entities
     Then the application shows an error state
 
   @TEN_ORG_LST_E2E_010 @regression @mock @flow:TEN_ORG_LIST_FLOW @type:negative
-  Scenario: App handles token expiration gracefully when the organizations API returns 401
+  Scenario: Organizations page redirects to login or denies access when the API returns 401
     Given the organizations API is configured to return a 401 authentication error
     When the user navigates to the organizations list page
     Then the user is redirected to the login page or shown an access denied message
