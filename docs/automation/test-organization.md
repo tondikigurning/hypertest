@@ -61,7 +61,9 @@ scenario catalog input, an approval decision or an execution result.
 Keep an E2E journey crossing menus, modules or external platforms under the **menu that owns its business
 outcome**. Record entry points, participating menus/platforms, prerequisites, observable outcome, cleanup and
 unverified boundaries in its PRD and scenario review. Link related scenario contracts with existing
-`@ref:` tags where appropriate. Store one authored copy of a journey; additional participants do not require copies.
+`@ref:` tags where appropriate. For a filed Jira issue, use `@ref:HST-3783` with the actual issue ID;
+Hypertest links Jira-style IDs to `https://hyperscal-solutions.atlassian.net/browse/<ID>` in scenario details.
+App bug flags remain database metadata. Store one authored copy of a journey; additional participants do not require copies.
 Resolve unclear ownership from the requirements and user context before authoring.
 
 Here, Integration is an organizational group of Playwright BDD journeys. It does not change the runner/test tier,

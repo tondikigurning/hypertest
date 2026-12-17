@@ -20,6 +20,6 @@ Start with existing matching diagnostics before reproducing. Include authenticat
 | `delay` import conflict | Local symbols | Alias the MSW import, e.g. `delay as mswDelay`. |
 | Exploration consumes excessive context | Repeated unchanged reads, full snapshots or duplicated handoffs | Reuse shared evidence, scoped snapshot sections and one owned named session; persist only changed facts. |
 | Rerun mutation fails or submission times out | Exact owned record/state, collision and uncertain prior submission | Reconcile existence before resubmitting. Apply data-safety collision/seed-exception rules and failure-safe cleanup; no arbitrary target fallback. |
-| `@fixme` confused with quarantine | Sourced product defect plus real ticket versus demonstrated test instability | Follow conventions: both can skip under the selected runner and neither is a pass. BDD quarantine is skipped unless `RUN_QUARANTINE=1`. |
+| `@fixme` confused with quarantine | Sourced product defect versus demonstrated test instability | Follow conventions: `@fixme` is metadata and keeps the scenario's actual result; quarantine is skipped unless `RUN_QUARANTINE=1`. Keep the defect assertion so execution stops at the first failing step. |
 
 Full private Playwright diagnostics may contain sensitive tenant information. Keep raw reports/traces local and save only sanitized facts and actual limitations in the shared record.

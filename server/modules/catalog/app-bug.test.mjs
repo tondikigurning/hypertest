@@ -35,6 +35,7 @@ test("catalog exposes database flags only for unambiguous scenario IDs", async (
   const handler = createCatalogController({
     catalog: { list: async () => scenarios },
     appBugs: { list: async () => ["ONE", "DUP"] },
+    jiraTickets: { list: async () => [] },
     results: { list: async () => [] },
     availableEnvironments: [{ id: "test" }],
   });

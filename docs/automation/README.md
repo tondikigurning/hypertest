@@ -161,9 +161,8 @@ The summary includes the feature line and collected project. Compare it with the
 With exact IDs, preflight uses the same feature selection and project routing as the runner. An Organization Management feature belongs to the dedicated organization project. Collection in multiple projects blocks execution.
 Run preflight on the first runnable selection and again on the final scope when relevant inputs or the selection change.
 
-For the terminal Survey Template Manager pilot, set `E2E_SURVEY_REPORT_TEMPLATE_NAME` in
-`e2e/.env.local` to the exact name of a dedicated QA template with responses. The report/export scenario
-reads the template without changing it. Without that configuration the scenario uses the existing discovery path.
+The Survey Template Manager report/export scenario checks templates in their displayed order and uses the first
+one with responses. It reads the selected template without changing it and skips when no response-bearing template exists.
 
 For comparable pilot sessions record host/model/effort, exact source and selection, phase start/end times,
 review wait, peak input/context and compaction where observable, check/run time and each first-attempt result.
