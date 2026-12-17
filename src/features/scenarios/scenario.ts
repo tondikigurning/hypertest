@@ -1,6 +1,7 @@
 export interface Scenario {
   appBug?: boolean;
   appBugEditable?: boolean;
+  jiraTicketId?: string;
   draft?: "added" | "changed" | "deleted";
   draftBefore?: { title: string; steps: Array<string>; background: Array<string> };
   key: string;
@@ -25,15 +26,24 @@ export interface Scenario {
   duration: string;
   evidenceLabel: string;
   evidenceUrl: string;
-  examples?: Array<{ id: string; title: string; status: string; durationMs: number; evidenceNames: Array<string> }>;
+  examples?: Array<{
+    id: string;
+    title: string;
+    status: string;
+    durationMs: number;
+    evidenceNames: Array<string>;
+    steps?: Array<{ id: number; title: string; status: string; evidenceName?: string }>;
+  }>;
   availability: "unknown" | "unavailable";
   availabilityReasons: Array<string>;
 }
-export const label = (value: string) =>
-  value
+export const label = (value: string) => {
+  if (value === "case-management-sky") return "Case Management SKY";
+  return value
     .replace(/^_/, "")
     .replaceAll("-", " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
+};
 export const flow = (s: Scenario) => s.flow || "Unassigned flow";
 export const scenarioTagLabels = (scenario: Scenario) => {
   const visibleTags = scenario.tags.filter(

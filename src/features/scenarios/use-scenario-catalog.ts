@@ -40,7 +40,14 @@ export function useScenarioCatalog(completedRunId: string | undefined, environme
       let catalog = await readCatalog(response);
       if (!catalog) throw new Error("Could not load the scenario catalog.");
       if (!environment || usingSnapshot)
-        catalog = catalog.map((scenario) => ({ ...scenario, status: "", lastRun: "", duration: "", evidenceUrl: "" }));
+        catalog = catalog.map((scenario) => ({
+          ...scenario,
+          status: "",
+          lastRun: "",
+          duration: "",
+          evidenceUrl: "",
+          examples: [],
+        }));
       if (controller.signal.aborted || revision.current !== currentRevision) return;
       setScenarios(catalog);
     };
@@ -110,5 +117,17 @@ export function useScenarioCatalog(completedRunId: string | undefined, environme
     revision.current += 1;
     setScenarios((current) => current.map((item) => (item.key === scenario.key ? { ...item, appBug: flagged } : item)));
   };
-  return { scenarios, error, loading, setAppBug };
+  const setJiraTicket = async (scenario: Scenario, ticketId: string) => {
+    const response = await fetch(`${catalogApi}/jira-ticket`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scenarioId: scenario.id, file: scenario.file, ticketId }),
+    });
+    if (!response.ok) throw new Error("Could not update the Jira ticket.");
+    revision.current += 1;
+    setScenarios((current) =>
+      current.map((item) => (item.key === scenario.key ? { ...item, jiraTicketId: ticketId } : item)),
+    );
+  };
+  return { scenarios, error, loading, setAppBug, setJiraTicket };
 }

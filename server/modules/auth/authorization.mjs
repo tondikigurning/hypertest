@@ -17,6 +17,7 @@ export function mayUseApi(user, method, path) {
   if (
     method === "GET" &&
     (path === "/api/scenarios" ||
+      path === "/api/reports/export" ||
       path === "/api/scenarios/snapshot" ||
       path.startsWith("/api/evidence/") ||
       path === "/api/evidence" ||

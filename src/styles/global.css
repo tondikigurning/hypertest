@@ -1248,6 +1248,12 @@ select:focus-visible {
   overflow: auto;
   margin: 18px 0;
 }
+.evidence-example-heading {
+  margin: 10px 8px 2px;
+  color: #536178;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .evidence-files button {
   flex: none;
   max-width: 220px;
@@ -1368,6 +1374,10 @@ select:focus-visible {
   min-width: 0;
   background: #f5f6f9;
 }
+.evidence-stage-failed {
+  outline: 3px solid #c43c3c;
+  outline-offset: -3px;
+}
 .evidence-stage-header,
 .evidence-stage-footer {
   display: flex;
@@ -1379,6 +1389,10 @@ select:focus-visible {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
+}
+:where(.evidence-stage-failed) .evidence-stage-header {
+  color: #a32323;
+  background: #fff0ef;
 }
 .evidence-stage-header span:last-child {
   font-size: 11px;
@@ -3222,7 +3236,7 @@ body:has(dialog[open]) .floating-run {
 .environment-dialog form {
   display: grid;
   gap: 18px;
-  padding: 24px;
+  padding: 12px 24px 24px;
 }
 .environment-dialog label {
   display: grid;
@@ -3327,6 +3341,42 @@ body:has(dialog[open]) .floating-run {
 .environment-dialog form {
   gap: 16px;
 }
+.environment-dialog .variable-section {
+  margin: 0;
+  border-color: #e2e6ed;
+  background: #fff;
+}
+.environment-dialog .variable-section summary {
+  min-height: 44px;
+  color: #344054;
+  font-size: 12px;
+  transition: background-color 0.18s ease;
+}
+.environment-dialog .variable-section summary:hover,
+.environment-dialog .variable-section[open] summary {
+  background: #f8f7fc;
+}
+.environment-dialog .variable-section[open] summary {
+  margin-bottom: 14px;
+}
+.environment-dialog .variable-section-content {
+  display: grid;
+  gap: 14px;
+  padding: 0 14px 14px;
+}
+.environment-dialog .variable-section-content p {
+  margin: 0;
+  padding: 0;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.environment-dialog .variable-section-content .environment-trigger {
+  width: fit-content;
+  height: auto;
+  min-height: 36px;
+  text-align: left;
+}
 .environment-dialog .form-field {
   display: grid;
   gap: 7px;
@@ -3346,6 +3396,11 @@ body:has(dialog[open]) .floating-run {
 .environment-dialog input:focus {
   border-color: #8068cf;
   background: #fff;
+}
+@media (max-width: 650px) {
+  .environment-dialog form {
+    padding: 12px 20px 20px;
+  }
 }
 .local-run .run-error-action,
 .local-run .run-error-action:not(:disabled):hover {
@@ -4285,4 +4340,240 @@ body:has(dialog[open]) .floating-run {
   .draft-run-confirm-actions button {
     width: 100%;
   }
+}
+
+.scenario-issue {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid #e3e7ed;
+  border-radius: 10px;
+  background: #f8f9fb;
+}
+.scenario-issue-header,
+.scenario-issue-ticket-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.detail .scenario-issue h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.scenario-issue p {
+  margin: 0;
+  color: #596779;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.scenario-issue .scenario-issue-hint {
+  margin-top: 10px;
+}
+.scenario-issue-ticket {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e3e7ed;
+  font-size: 13px;
+}
+.scenario-issue-ticket-heading {
+  margin-bottom: 6px;
+}
+.scenario-issue-ticket form label {
+  display: block;
+  margin: 8px 0 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.scenario-issue-input {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.scenario-issue-input input {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #bdc7d3;
+  border-radius: 6px;
+  background: white;
+}
+.issue-button {
+  padding: 7px 11px;
+  border: 1px solid #c7d0dc;
+  border-radius: 6px;
+  background: white;
+  color: #25364a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.issue-link-button {
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: #315e9d;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.scenario-issue button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.scenario-issue button:focus-visible,
+.scenario-issue input:focus-visible,
+.scenario-issue a:focus-visible {
+  outline: 2px solid #315e9d;
+  outline-offset: 2px;
+}
+.scenario-issue .scenario-issue-error {
+  margin-top: 10px;
+  color: #a1263e;
+}
+.scenario-issue {
+  padding: 4px 14px;
+  background: transparent;
+}
+.scenario-issue-header,
+.scenario-issue-ticket-heading {
+  min-height: 62px;
+}
+.scenario-issue-ticket {
+  margin-top: 0;
+  padding-top: 0;
+}
+.scenario-issue-ticket-heading {
+  margin-bottom: 0;
+}
+.scenario-issue-ticket form {
+  padding-bottom: 14px;
+}
+.scenario-issue .scenario-issue-hint,
+.scenario-issue .scenario-issue-error {
+  margin: 0 0 12px;
+}
+
+/* Scenario issue controls */
+.scenario-issue {
+  border-color: #e4e7ef;
+  background: #fafbfe;
+  box-shadow: 0 1px 2px rgba(36, 47, 70, 0.04);
+}
+.detail .scenario-issue h3,
+.scenario-issue-ticket-heading strong {
+  display: block;
+  margin: 0 0 3px;
+  color: #28354a;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.scenario-issue p {
+  color: #6b7789;
+  font-size: 12px;
+}
+.scenario-issue .issue-status.flagged {
+  color: #a32348;
+  font-weight: 600;
+}
+.scenario-issue .issue-status.flagged::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #c63b60;
+  vertical-align: 2px;
+}
+.scenario-issue-ticket {
+  border-color: #e9ecf2;
+}
+.scenario-issue a {
+  color: #514291;
+  font-weight: 600;
+  text-decoration: none;
+}
+.scenario-issue a:hover {
+  text-decoration: underline;
+}
+.scenario-issue .issue-button,
+.scenario-issue .issue-link-button {
+  min-height: 32px;
+  padding: 6px 11px;
+  border: 1px solid #dedbea;
+  border-radius: 7px;
+  background: #fff;
+  color: #594792;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.scenario-issue .issue-button:hover:not(:disabled),
+.scenario-issue .issue-link-button:hover:not(:disabled) {
+  border-color: #bfb5da;
+  background: #f4f1fb;
+}
+.scenario-issue .issue-button-clear {
+  color: #8d2944;
+  border-color: #ead1d9;
+}
+.scenario-issue .issue-button-clear:hover:not(:disabled) {
+  background: #fff2f5;
+  border-color: #dbacba;
+}
+.scenario-issue-input input {
+  color: #28354a;
+  font: inherit;
+  font-size: 13px;
+}
+.scenario-issue-input input::placeholder {
+  color: #8792a2;
+}
+.scenario-issue-ticket form > .issue-link-button {
+  margin-top: 8px;
+}
+.scenario-issue-header,
+.scenario-issue-ticket-heading {
+  min-height: 0;
+  padding-block: 14px;
+}
+.scenario-issue-header > div,
+.scenario-issue-ticket-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.scenario-issue-header > button,
+.scenario-issue-ticket-heading > button {
+  flex: none;
+}
+.scenario-issue-ticket.is-editing .scenario-issue-ticket-heading {
+  padding-bottom: 0;
+}
+.scenario-issue-ticket form label {
+  margin-top: 12px;
+}
+.scenario-issue-input input {
+  min-height: 36px;
+}
+.scenario-issue .detail h3,
+.detail .scenario-issue h3,
+.scenario-issue-ticket-heading strong {
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #667085;
+}
+.scenario-issue-header > div,
+.scenario-issue-ticket-heading > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.scenario-issue .scenario-issue-ticket-heading p {
+  line-height: 1.35;
 }

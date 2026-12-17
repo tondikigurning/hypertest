@@ -82,3 +82,18 @@ test("nested routes and PRDs retain their parent menu identity", () => {
   assert.equal(isMenuScope("knowledge-management", "case-management/cases"), false);
   assert.equal(scenarioPath("a module", "a module/a menu/child group.feature"), "/a%20module/a%20menu/child%20group");
 });
+
+test("sorts IDs naturally within each source flow without losing ambiguous rows or flow order", () => {
+  const first = scenario("auth/authentication.feature", "TEN_AUT_LOG_E2E_010");
+  const second = scenario("auth/authentication.feature", "TEN_AUT_LOG_E2E_002");
+  const duplicate = { ...second, key: "duplicate", title: "Another source row" };
+  const missing = { ...first, key: "missing", id: "", hasId: false };
+  const otherFlow = { ...scenario("auth/authentication.feature", "TEN_AUT_LGO_E2E_001"), flow: "Logout" };
+  const input = [first, otherFlow, missing, second, duplicate];
+  const groups = groupFlows(input);
+  assert.deepEqual(groups.map(([, rows]) => rows.map((row) => row.key)), [
+    [second.key, duplicate.key, first.key, missing.key],
+    [otherFlow.key],
+  ]);
+  assert.deepEqual(input, [first, otherFlow, missing, second, duplicate]);
+});

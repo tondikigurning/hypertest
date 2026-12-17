@@ -20,7 +20,7 @@ export function ScenarioMetadata({ scenario }: { scenario: Scenario }) {
     ...(scenario.type ? [{ text: label(scenario.type), tone: "neutral" }] : []),
     ...(scenario.tags.includes("@mock") ? [{ text: "Mock", tone: "neutral" }] : []),
     ...(scenario.tags.includes("@quarantine") ? [{ text: "Quarantined", tone: "attention" }] : []),
-    ...(scenario.appBug ? [{ text: "Fixme · App bug", tone: "app-bug" }] : []),
+    ...(scenario.appBug ? [{ text: "Fixme", tone: "app-bug" }] : []),
     ...visibleTags.map((tag) => ({ text: label(tag.slice(1)), tone: "neutral" })),
   ];
   return (

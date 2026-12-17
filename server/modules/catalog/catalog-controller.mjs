@@ -2,6 +2,7 @@ import { resultStore } from "../results/result-store.mjs";
 import { createLocalRunService } from "../runs/local-run-service.mjs";
 import { appBugService } from "./app-bug.mjs";
 import { catalogStore } from "./catalog-store.mjs";
+import { jiraTicketService } from "./jira-ticket.mjs";
 
 const environments = createLocalRunService().environments;
 
@@ -9,6 +10,7 @@ export function createCatalogController({
   catalog = catalogStore,
   results = resultStore,
   appBugs = appBugService,
+  jiraTickets = jiraTicketService,
   availableEnvironments = environments,
 } = {}) {
   return async function getCatalog(req, res, next) {
@@ -21,6 +23,7 @@ export function createCatalogController({
     try {
       const scenarios = await catalog.list();
       const flagged = new Set(await appBugs.list());
+      const jiraTicketsById = new Map(await jiraTickets.list());
       const idCounts = new Map();
       for (const scenario of scenarios) {
         if (scenario.id) idCounts.set(scenario.id, (idCounts.get(scenario.id) ?? 0) + 1);
@@ -28,6 +31,7 @@ export function createCatalogController({
       const withFlags = scenarios.map((scenario) => ({
         ...scenario,
         appBug: idCounts.get(scenario.id) === 1 && flagged.has(scenario.id),
+        jiraTicketId: idCounts.get(scenario.id) === 1 ? (jiraTicketsById.get(scenario.id) ?? "") : "",
         appBugEditable: idCounts.get(scenario.id) === 1,
       }));
       if (!environment)

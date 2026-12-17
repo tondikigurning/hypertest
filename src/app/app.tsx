@@ -10,6 +10,7 @@ import { PrdDocumentIcon } from "../features/prds/components/prd-document-icon";
 import { FlowCatalog } from "../features/prds/flow-catalog";
 import { PrdCatalog } from "../features/prds/prd-catalog";
 import { usePrds } from "../features/prds/use-prds";
+import { ExportReport } from "../features/reports/export-report";
 import { LiveRun } from "../features/runs/components/live-run";
 import { EnvironmentVariables, GroupRun } from "../features/runs/components/local-run";
 import { useActiveRun } from "../features/runs/use-active-run";
@@ -148,6 +149,7 @@ export function App() {
     error,
     loading,
     setAppBug,
+    setJiraTicket,
   } = useScenarioCatalog(activeRun?.done ? activeRun.id : undefined, environment);
   const { scenarios, draftError } = useDraftScenarios(officialScenarios);
   useEffect(() => {
@@ -398,6 +400,16 @@ export function App() {
                     </p>
                   </div>
                   <div className="list-heading-actions">
+                    {selectedGroup &&
+                      officialScenarios.some((item) => isScenarioInScope(item.file, selectedGroup.path)) && (
+                        <ExportReport
+                          scope={selectedGroup.path}
+                          environment={environment}
+                          count={
+                            officialScenarios.filter((item) => isScenarioInScope(item.file, selectedGroup.path)).length
+                          }
+                        />
+                      )}
                     {isMenu && routeModule && routeMenu && (
                       <button
                         ref={prdButton}
@@ -584,6 +596,7 @@ export function App() {
               onOpenReference={openReference}
               canFlagAppBug={user.role === "engineer"}
               onSetAppBug={setAppBug}
+              onSetJiraTicket={setJiraTicket}
             />
           </div>
           {isPrdView && routeModule && routeMenu && (

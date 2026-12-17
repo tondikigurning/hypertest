@@ -8,6 +8,7 @@ import { createAuthorization } from "./modules/auth/authorization.mjs";
 import { createMembersRouter } from "./modules/auth/members-routes.mjs";
 import { createCatalogRouter } from "./modules/catalog/catalog-routes.mjs";
 import { createEvidenceRouter } from "./modules/evidence/evidence-routes.mjs";
+import { createReport } from "./modules/reports/report-controller.mjs";
 import { createRunRouter } from "./modules/runs/run-routes.mjs";
 import { publicAccessEnabled } from "./shared/local-request.mjs";
 
@@ -28,6 +29,7 @@ export function createApp({ catalogHandler, evidenceHandler, resolveAgentIdentit
   );
   app.use("/api/local", createRunRouter());
   app.use("/api/evidence", createEvidenceRouter(evidenceHandler));
+  app.get("/api/reports/export", createReport);
   app.use("/api/scenarios", createCatalogRouter(catalogHandler));
   if (process.env.NODE_ENV === "production") {
     const dist = resolve(import.meta.dirname, "../dist");

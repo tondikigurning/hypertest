@@ -1,10 +1,12 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { CloseButton } from "../../../components";
 import { EvidenceViewer } from "../../evidence/components/evidence-viewer";
 import { DraftRun } from "../../runs/components/draft-run";
 import { LocalRun } from "../../runs/components/local-run";
+import { jiraReferenceUrl } from "../jira-reference";
 import { hasDistinctExpectedResult, type Scenario } from "../scenario";
 import { RunStatus } from "./run-status";
+import { ScenarioIssue } from "./scenario-issue";
 import { ScenarioMetadata } from "./scenario-metadata";
 import { ScenarioSteps } from "./scenario-steps";
 
@@ -24,6 +26,7 @@ export function ScenarioDetails({
   onOpenReference,
   canFlagAppBug,
   onSetAppBug,
+  onSetJiraTicket,
 }: {
   scenario?: Scenario;
   status?: string;
@@ -32,9 +35,8 @@ export function ScenarioDetails({
   onOpenReference: (scenario: Scenario) => void;
   canFlagAppBug: boolean;
   onSetAppBug: (scenario: Scenario, flagged: boolean) => Promise<void>;
+  onSetJiraTicket: (scenario: Scenario, ticketId: string) => Promise<void>;
 }) {
-  const [flagBusy, setFlagBusy] = useState(false);
-  const [flagError, setFlagError] = useState("");
   return (
     <aside className="detail" aria-label="Scenario details">
       {scenario ? (
@@ -48,28 +50,14 @@ export function ScenarioDetails({
           <div className="detail-metadata">
             <ScenarioMetadata scenario={scenario} />
           </div>
-          {canFlagAppBug && !scenario.draft && (
-            <div className="app-bug-action">
-              <button
-                type="button"
-                disabled={!scenario.appBugEditable || flagBusy}
-                onClick={async () => {
-                  setFlagBusy(true);
-                  setFlagError("");
-                  try {
-                    await onSetAppBug(scenario, !scenario.appBug);
-                  } catch {
-                    setFlagError("Could not update the app bug flag. Refresh and try again.");
-                  } finally {
-                    setFlagBusy(false);
-                  }
-                }}
-              >
-                {scenario.appBug ? "Clear app bug flag" : "Flag app bug"}
-              </button>
-              {!scenario.appBugEditable && <p>Flagging requires a unique scenario ID.</p>}
-              {flagError && <p role="alert">{flagError}</p>}
-            </div>
+          {!scenario.draft && (canFlagAppBug || scenario.jiraTicketId) && (
+            <ScenarioIssue
+              key={scenario.key}
+              scenario={scenario}
+              canEdit={canFlagAppBug}
+              onSetAppBug={onSetAppBug}
+              onSetJiraTicket={onSetJiraTicket}
+            />
           )}
           <dl className="catalog-metadata">
             <div>
@@ -111,6 +99,32 @@ export function ScenarioDetails({
               </ul>
             </details>
           )}
+          {scenario.examples?.flatMap((example) =>
+            (example.steps || []).flatMap((step, index) =>
+              step.status === "failed"
+                ? [
+                    <p className="execution-state" key={`${example.id}-${step.id}`} role="status">
+                      {scenario.examples && scenario.examples.length > 1 ? `${example.title} · ` : ""}
+                      Failed step {index + 1}: {step.title}
+                    </p>,
+                  ]
+                : [],
+            ),
+          )}
+          {scenario.examples
+            ?.filter(
+              (example) =>
+                (example.status === "failed" || example.status === "timedOut") &&
+                !example.steps?.some((step) => step.status === "failed"),
+            )
+            .map((example) => (
+              <p className="execution-state" key={`${example.id}-failure`} role="status">
+                {scenario.examples && scenario.examples.length > 1 ? `${example.title} · ` : ""}
+                {example.steps?.some((step) => step.status === "interrupted")
+                  ? `Execution was interrupted during ${example.steps.find((step) => step.status === "interrupted")?.title}.`
+                  : "The failure occurred outside the recorded steps."}
+              </p>
+            ))}
           {!scenario.draft && (
             <EvidenceViewer
               scenario={scenario.key}
@@ -131,7 +145,11 @@ export function ScenarioDetails({
               <ul className="references">
                 {references.map(({ id, matches }) => (
                   <li key={id}>
-                    {matches.length === 1 ? (
+                    {jiraReferenceUrl(id) ? (
+                      <a href={jiraReferenceUrl(id)} target="_blank" rel="noopener noreferrer">
+                        {id}
+                      </a>
+                    ) : matches.length === 1 ? (
                       <button type="button" onClick={() => onOpenReference(matches[0])}>
                         {id} <span>— {matches[0].title}</span>
                       </button>
@@ -172,7 +190,9 @@ export function ScenarioDetails({
         </div>
       ) : (
         <div className="detail-empty">
-          <div className="empty-icon">◇</div>
+          <div className="empty-icon" aria-hidden="true">
+            ◆
+          </div>
           <h2>Explore a scenario</h2>
           <p>Select a scenario to see its steps and details.</p>
         </div>

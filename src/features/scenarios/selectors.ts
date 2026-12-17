@@ -123,5 +123,12 @@ export function groupFlows(scenarios: Array<Scenario>) {
     if (entries) entries.push(scenario);
     else groups.set(key, [scenario]);
   }
-  return [...groups.entries()];
+  const idOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  return [...groups.entries()].map(([key, entries]): [string, Array<Scenario>] => [
+    key,
+    entries.sort((a, b) => {
+      if (a.hasId !== b.hasId) return a.hasId ? -1 : 1;
+      return a.hasId ? idOrder.compare(a.id, b.id) : 0;
+    }),
+  ]);
 }
