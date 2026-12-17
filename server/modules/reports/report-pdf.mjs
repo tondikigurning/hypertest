@@ -19,10 +19,16 @@ const title = (value) => value.replaceAll("-", " ").replace(/\b\w/g, (letter) =>
 const date = (value) => {
   const parsed = value ? new Date(value) : null;
   return parsed && Number.isFinite(parsed.getTime())
-    ? parsed
-        .toISOString()
-        .replace("T", " ")
-        .replace(/\.\d{3}Z$/, " UTC")
+    ? `${new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      }).format(parsed)} WIB`
     : null;
 };
 const left = (doc) => doc.page.margins.left;

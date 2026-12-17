@@ -133,7 +133,7 @@ function formatHistoryDate(value: string | undefined) {
   if (!value) return undefined;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return undefined;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(date);
 }
 
 function summarizePatch(patch: string | undefined) {

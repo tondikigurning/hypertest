@@ -16,7 +16,9 @@ interface PullRequest {
 function formatDate(value?: string) {
   if (!value) return "";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(date);
 }
 
 export function PullRequestsDialog({

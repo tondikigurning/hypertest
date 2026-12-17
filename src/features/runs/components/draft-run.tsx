@@ -196,7 +196,13 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
               <article className="draft-run-result" key={item.id}>
                 <div className="draft-run-result-top">
                   <RunStatus status={item.status} />
-                  <time dateTime={item.savedAt}>{new Date(item.savedAt).toLocaleString()}</time>
+                  <time dateTime={item.savedAt}>
+                    {new Intl.DateTimeFormat(undefined, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      timeZone: "Asia/Jakarta",
+                    }).format(new Date(item.savedAt))} WIB
+                  </time>
                 </div>
                 <p>
                   {item.target}
@@ -232,7 +238,13 @@ export function DraftRun({ scenario }: { scenario: Scenario }) {
                   <article className="draft-run-result" key={item.id}>
                     <div className="draft-run-result-top">
                       <RunStatus status={item.status} />
-                      <time dateTime={item.savedAt}>{new Date(item.savedAt).toLocaleString()}</time>
+                      <time dateTime={item.savedAt}>
+                        {new Intl.DateTimeFormat(undefined, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                          timeZone: "Asia/Jakarta",
+                        }).format(new Date(item.savedAt))} WIB
+                      </time>
                     </div>
                     <p>
                       {item.target}
