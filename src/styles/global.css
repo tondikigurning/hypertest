@@ -1455,12 +1455,14 @@ select:focus-visible {
 }
 .evidence-stage-footer {
   min-height: 64px;
+  flex-wrap: wrap;
   letter-spacing: 0;
   font-size: 11px;
   font-weight: 500;
   color: #687589;
 }
 .evidence-stage-footer > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1468,6 +1470,38 @@ select:focus-visible {
 .evidence-navigation {
   display: flex;
   gap: 6px;
+}
+.evidence-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.evidence-copy-action {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.evidence-copy-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #dfe4ec;
+  border-radius: 7px;
+  background: #fff;
+  color: #53627a;
+  font-size: 11px;
+  font-weight: 600;
+}
+.evidence-copy-button:not(:disabled):hover {
+  border-color: #a998dc;
+  color: #6045a5;
+}
+.evidence-copy-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.evidence-copy-status {
+  font-size: 10px;
+  color: #687589;
 }
 .evidence-navigation button {
   width: 32px;

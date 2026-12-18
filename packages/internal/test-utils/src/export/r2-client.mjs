@@ -31,6 +31,7 @@ export function resolveR2Config() {
 
   const accountId = values.CLOUDFLARE_R2_ACCOUNT_ID.trim();
   const endpoint = values.CLOUDFLARE_R2_ENDPOINT?.trim() || `https://${accountId}.r2.cloudflarestorage.com`;
+  const publicUrl = values.CLOUDFLARE_R2_PUBLIC_URL?.trim();
   let parsedEndpoint;
   try {
     parsedEndpoint = new URL(endpoint);
@@ -41,6 +42,28 @@ export function resolveR2Config() {
     return { status: "invalid", error: "CLOUDFLARE_R2_ENDPOINT must use HTTPS." };
   }
 
+  let publicBaseUrl;
+  if (publicUrl) {
+    try {
+      const parsedPublicUrl = new URL(publicUrl);
+      if (
+        parsedPublicUrl.protocol !== "https:" ||
+        parsedPublicUrl.username ||
+        parsedPublicUrl.password ||
+        parsedPublicUrl.search ||
+        parsedPublicUrl.hash
+      ) {
+        return {
+          status: "invalid",
+          error: "CLOUDFLARE_R2_PUBLIC_URL must be an HTTPS URL without credentials, query, or fragment.",
+        };
+      }
+      publicBaseUrl = `${parsedPublicUrl.origin}${parsedPublicUrl.pathname.replace(/\/+$/, "")}`;
+    } catch {
+      return { status: "invalid", error: "CLOUDFLARE_R2_PUBLIC_URL must be a valid HTTPS URL." };
+    }
+  }
+
   return {
     status: "configured",
     config: {
@@ -49,6 +72,7 @@ export function resolveR2Config() {
       secretAccessKey: values.CLOUDFLARE_R2_SECRET_ACCESS_KEY.trim(),
       bucket: values.CLOUDFLARE_R2_BUCKET.trim(),
       endpoint,
+      ...(publicBaseUrl ? { publicBaseUrl } : {}),
     },
   };
 }
@@ -175,6 +199,11 @@ export function createR2Storage(configResult = resolveR2Config()) {
         }),
         { expiresIn: 300 },
       );
+    },
+    publicUrl(key) {
+      if (!config.publicBaseUrl) return undefined;
+      const encodedKey = key.split("/").map(encodeURIComponent).join("/");
+      return `${config.publicBaseUrl}/${encodedKey}`;
     },
     close() {
       client.destroy();

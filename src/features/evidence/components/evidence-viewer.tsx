@@ -45,6 +45,7 @@ export function EvidenceViewer({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [state, setState] = useState<LoadState>("loading");
   const [storageError, setStorageError] = useState("");
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [attempt, setAttempt] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -150,9 +151,22 @@ export function EvidenceViewer({
     setFiles([]);
     setSelectedIndex(0);
     setStorageError("");
+    setCopyState("idle");
     setState("loading");
   };
-  const move = (offset: number) => setSelectedIndex((index) => Math.max(0, Math.min(files.length - 1, index + offset)));
+  const move = (offset: number) => {
+    setCopyState("idle");
+    setSelectedIndex((index) => Math.max(0, Math.min(files.length - 1, index + offset)));
+  };
+  const copyEvidenceUrl = async () => {
+    if (!selected?.publicUrl) return;
+    try {
+      await navigator.clipboard.writeText(selected.publicUrl);
+      setCopyState("copied");
+    } catch {
+      setCopyState("error");
+    }
+  };
   return (
     <>
       <button type="button" ref={trigger} className="evidence-link" onClick={() => setOpen(true)}>
@@ -225,17 +239,40 @@ export function EvidenceViewer({
                 )}
                 <div className="evidence-stage-footer">
                   <span title={selected?.name}>{selected?.name}</span>
-                  <div className="evidence-navigation">
-                    <EvidenceNavigationButton
-                      direction="previous"
-                      onSelect={() => move(-1)}
-                      disabled={selectedIndex === 0}
-                    />
-                    <EvidenceNavigationButton
-                      direction="next"
-                      onSelect={() => move(1)}
-                      disabled={selectedIndex === files.length - 1}
-                    />
+                  <div className="evidence-stage-actions">
+                    <div className="evidence-copy-action">
+                      <button
+                        type="button"
+                        className="evidence-copy-button"
+                        onClick={copyEvidenceUrl}
+                        disabled={!selected?.publicUrl}
+                      >
+                        Copy URL
+                      </button>
+                      <span className="evidence-copy-status" role="status">
+                        {copyState === "copied"
+                          ? "URL copied"
+                          : copyState === "error"
+                            ? "Could not copy URL"
+                            : !selected?.publicUrl
+                              ? selected?.url?.startsWith("/api/local/evidence")
+                                ? "Permanent link unavailable for this local run"
+                                : "Configure public evidence links to share"
+                              : ""}
+                      </span>
+                    </div>
+                    <div className="evidence-navigation">
+                      <EvidenceNavigationButton
+                        direction="previous"
+                        onSelect={() => move(-1)}
+                        disabled={selectedIndex === 0}
+                      />
+                      <EvidenceNavigationButton
+                        direction="next"
+                        onSelect={() => move(1)}
+                        disabled={selectedIndex === files.length - 1}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -257,7 +294,10 @@ export function EvidenceViewer({
                         type="button"
                         className={selectedIndex === index ? "active" : ""}
                         aria-pressed={selectedIndex === index}
-                        onClick={() => setSelectedIndex(index)}
+                        onClick={() => {
+                          setCopyState("idle");
+                          setSelectedIndex(index);
+                        }}
                       >
                         <span className="evidence-file-icon">
                           <FileIcon mimeType={file.mimeType} />

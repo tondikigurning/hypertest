@@ -3,6 +3,7 @@ export interface EvidenceFile {
   name: string;
   mimeType: string;
   url?: string;
+  publicUrl?: string;
   exampleId?: string;
   exampleTitle?: string;
   failed?: boolean;

@@ -9,6 +9,7 @@ export type R2ConfigResult =
         secretAccessKey: string;
         bucket: string;
         endpoint: string;
+        publicBaseUrl?: string;
       };
     };
 
@@ -31,6 +32,7 @@ export interface R2Storage {
   }): Promise<void>;
   remove(keys: Array<string>): Promise<void>;
   signDownload(key: string, downloadName?: string): Promise<string>;
+  publicUrl(key: string): string | undefined;
   close(): void;
 }
 

@@ -94,6 +94,7 @@ export function createEvidenceHandler({
             const id = item.Key;
             const name = id.slice(prefix.length);
             const mimeType = mimeTypeForEvidenceName(name);
+            const publicUrl = storage.publicUrl?.(id);
             return {
               id,
               name,
@@ -102,6 +103,7 @@ export function createEvidenceHandler({
                 id,
                 mimeType.startsWith("image/") || mimeType.startsWith("video/") ? undefined : name,
               ),
+              ...(publicUrl ? { publicUrl } : {}),
               ...(exampleNames.has(name)
                 ? { exampleId: exampleNames.get(name).id, exampleTitle: exampleNames.get(name).title }
                 : {}),
