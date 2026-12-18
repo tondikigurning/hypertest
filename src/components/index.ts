@@ -5,6 +5,7 @@ export { FormField } from "./form-field";
 export { Modal } from "./modal";
 export { PrimaryButton } from "./primary-button";
 export { RetryButton } from "./retry-button";
+export { SecretField } from "./secret-field";
 export { SectionEyebrow } from "./section-eyebrow";
 export { SelectInput } from "./select-input";
 export { Spinner } from "./spinner";

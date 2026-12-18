@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { publishEnvironmentFeed } from "../results/r2-feed.mjs";
 import { createResultJournal, pendingDirectory } from "../results/result-journal.mjs";
 import { mergeRunResults } from "./merge-run-results.mjs";
 import { createRunEventReader } from "./run-event-reader.mjs";
@@ -353,6 +354,9 @@ export function createLocalRunService({
         if (!environmentId) throw new Error("Unknown results environment.");
         try {
           await journal.save(environmentId, run.id, results, run.evidenceUpload.status);
+          if (!skipEvidenceUpload) {
+            await publishEnvironmentFeed({ environment: environmentId, resultsStore: resultStore }).catch(() => {});
+          }
         } catch {
           run.error = "Test execution finished, but results could not be saved to PostgreSQL.";
         }

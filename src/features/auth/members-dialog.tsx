@@ -1,5 +1,5 @@
 import { type FormEvent, type RefObject, useCallback, useEffect, useState } from "react";
-import { FormField, PrimaryButton, TextInput } from "../../components";
+import { FormField, PrimaryButton, SecretField, TextInput } from "../../components";
 import { AccountDialog } from "./account-dialog";
 
 interface Member {
@@ -162,19 +162,17 @@ export function MembersDialog({
               />
             </FormField>
           )}
-          <FormField htmlFor="viewer-password" label="Temporary password">
-            <TextInput
-              id="viewer-password"
-              name="password"
-              required
-              minLength={12}
-              type="password"
-              autoComplete="new-password"
-              aria-describedby="viewer-password-hint"
-              value={password}
-              onValueChange={setPassword}
-            />
-          </FormField>
+          <SecretField
+            label="Temporary password"
+            id="viewer-password"
+            name="password"
+            required
+            minLength={12}
+            autoComplete="new-password"
+            aria-describedby="viewer-password-hint"
+            value={password}
+            onValueChange={setPassword}
+          />
           <span className="auth-hint" id="viewer-password-hint">
             Use at least 12 characters. The viewer will change this at sign-in.
           </span>

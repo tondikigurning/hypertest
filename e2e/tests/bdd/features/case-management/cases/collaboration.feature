@@ -78,10 +78,10 @@ Feature: Case collaboration and contextual drawers
     Then that exact case no longer lists the watcher after reloading and retains its assigned agent
 
   @TEN_CAS_MRG_E2E_001 @smoke @production-restricted @flow:TEN_CAS_MERGE_FLOW @type:positive
-  Scenario: Merge two eligible duplicate E2E cases
-    Given two identified E2E-owned cases are eligible duplicates with a designated master
-    When the user confirms merging the duplicate into the master
-    Then the exact duplicate is no longer an independent active case and the master Merged Cases feed shows its interactions
+  Scenario: Merge duplicate email cases and retain the older case
+    Given two identified E2E-owned Open email cases have the same customer and CTS
+    When the user opens one case and confirms Merge from the duplicate case card in Related Case
+    Then the newer case is Closed and the older case remains the surviving case
 
   @TEN_CAS_HND_E2E_001 @smoke @production-restricted @flow:TEN_CAS_HANDOVER_FLOW @type:positive
   Scenario: Save a team handover on an E2E case

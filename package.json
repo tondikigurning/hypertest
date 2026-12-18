@@ -16,6 +16,7 @@
     "preview": "vite preview --port 3110",
     "typecheck": "tsc --noEmit",
     "test:evidence": "tsx packages/internal/test-utils/src/export/evidence-cli.ts",
+    "sync:r2-feed": "node server/modules/results/publish-r2-feed.mjs",
     "test:bdd": "pnpm --filter e2e test:bdd"
   },
   "dependencies": {

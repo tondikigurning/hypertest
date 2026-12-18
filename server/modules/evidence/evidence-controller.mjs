@@ -89,7 +89,12 @@ export function createEvidenceHandler({
       const objects = await storage.list(prefix);
       const files = await Promise.all(
         objects
-          .filter((item) => item.Key && (!exampleNames.size || exampleNames.has(item.Key.slice(prefix.length))))
+          .filter((item) => {
+            if (!item.Key) return false;
+            const name = item.Key.slice(prefix.length);
+            if (!name || name === "index.html") return false;
+            return !exampleNames.size || exampleNames.has(name);
+          })
           .map(async (item) => {
             const id = item.Key;
             const name = id.slice(prefix.length);

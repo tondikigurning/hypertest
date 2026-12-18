@@ -78,6 +78,7 @@ function run(label, cli, args, capture = false) {
 }
 
 try {
+  if (!ids.length) run("SKY Cases drift check", join(cwd, "scripts", "generate-sky-cases.mjs"), ["--check"]);
   run("E2E typecheck", require.resolve("typescript/bin/tsc"), ["-p", "tsconfig.json"]);
   const config = "--config=playwright.bdd.config.ts";
   const generationTags = ids.length ? ["--tags", ids.map((id) => `@${id}`).join(" or ")] : [];

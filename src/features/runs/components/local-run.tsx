@@ -1,7 +1,7 @@
 import { Icon } from "@hyperscal/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { FormField, Modal, PrimaryButton, Spinner, TextInput } from "../../../components";
+import { FormField, Modal, PrimaryButton, SecretField, Spinner, TextInput } from "../../../components";
 import type { RunConfig } from "../run-environment-state";
 import { readRunVariables, readVariables, writeRunVariables } from "../run-variables";
 import type { Run, RunSelection } from "../types";
@@ -22,9 +22,46 @@ function defaultVariableValues(config?: RunConfig) {
   );
 }
 
+function VariableField({
+  variable,
+  value,
+  editable,
+  onFocus,
+  onValueChange,
+}: {
+  variable: RunConfig["variables"][number];
+  value: string;
+  editable: boolean;
+  onFocus: () => void;
+  onValueChange: (value: string) => void;
+}) {
+  const label = variable.label.replace(/^E2E\s+/i, "").replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase());
+  const props = {
+    id: variable.name,
+    name: variable.name,
+    required: variable.required,
+    inputMode: variable.name.endsWith("_EMAIL") ? ("email" as const) : undefined,
+    spellCheck: false,
+    autoComplete: variable.hidden ? "new-password" : "off",
+    readOnly:
+      ["E2E_USERNAME", "E2E_PASSWORD", "E2E_SKY_USERNAME", "E2E_SKY_PASSWORD"].includes(variable.name) && !editable,
+    onFocus,
+    value,
+    onValueChange,
+  };
+  return variable.hidden ? (
+    <SecretField label={label} {...props} />
+  ) : (
+    <FormField htmlFor={variable.name} label={label}>
+      <TextInput {...props} />
+    </FormField>
+  );
+}
+
 export function EnvironmentVariables({ disabled = false }: { disabled?: boolean }) {
   const { config, environment, variablesOpen, setVariablesOpen } = useRunEnvironment();
   const [values, setValues] = useState<Record<string, string>>({});
+  const [editableAccounts, setEditableAccounts] = useState<Record<string, boolean>>({});
   const trigger = useRef<HTMLButtonElement>(null);
   const initializedOpen = useRef(false);
   const profileEnvironment = useRef("");
@@ -42,33 +79,26 @@ export function EnvironmentVariables({ disabled = false }: { disabled?: boolean 
   useEffect(() => {
     if (disabled && variablesOpen) {
       setValues({});
+      setEditableAccounts({});
       setVariablesOpen(false);
     }
   }, [disabled, variablesOpen, setVariablesOpen]);
   if (!config) return null;
   const closeVariables = () => {
     setValues({});
+    setEditableAccounts({});
     setVariablesOpen(false);
   };
   const fields = (variables: RunConfig["variables"]) =>
     variables.map((variable) => (
-      <FormField
+      <VariableField
         key={variable.name}
-        htmlFor={variable.name}
-        label={variable.label.replace(/^E2E\s+/i, "").replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase())}
-      >
-        <TextInput
-          id={variable.name}
-          name={variable.name}
-          required={variable.required}
-          type={variable.hidden ? "password" : "text"}
-          inputMode={variable.name.endsWith("_EMAIL") ? "email" : undefined}
-          spellCheck={false}
-          autoComplete="off"
-          value={values[variable.name] || ""}
-          onValueChange={(value) => setValues((current) => ({ ...current, [variable.name]: value }))}
-        />
-      </FormField>
+        variable={variable}
+        value={values[variable.name] || ""}
+        editable={Boolean(editableAccounts[variable.name])}
+        onFocus={() => setEditableAccounts((current) => ({ ...current, [variable.name]: true }))}
+        onValueChange={(value) => setValues((current) => ({ ...current, [variable.name]: value }))}
+      />
     ));
   const legacyData = Object.fromEntries(
     Object.entries(readVariables()).filter(([name, value]) => name.startsWith("E2E_CASE_") && value),
@@ -103,11 +133,13 @@ export function EnvironmentVariables({ disabled = false }: { disabled?: boolean 
             onClose={closeVariables}
           />
           <form
+            autoComplete="off"
             onSubmit={(event) => {
               event.preventDefault();
               if (profileEnvironment.current !== environment) return;
               writeRunVariables(environment, values);
               setValues({});
+              setEditableAccounts({});
               setVariablesOpen(false);
             }}
           >

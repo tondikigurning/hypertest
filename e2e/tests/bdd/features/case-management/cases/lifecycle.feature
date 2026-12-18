@@ -20,7 +20,7 @@ Feature: Start an assigned case
 
   @TEN_CAS_PND_E2E_002 @smoke @production-restricted @flow:TEN_CAS_PENDING_REPLY_FLOW @type:positive
   Scenario: Put an E2E case into pending customer reply
-    Given an identified E2E-owned In Progress case permits requesting a customer reply and a safe customer notification destination is available
+    Given an identified E2E-owned In Progress case assigned to the current agent offers Pending to Customer Reply
     When the user confirms Pending to Customer Reply
     Then that exact case shows Pending Customer Reply after reloading and appears in the Pending Customer Reply pipeline
 

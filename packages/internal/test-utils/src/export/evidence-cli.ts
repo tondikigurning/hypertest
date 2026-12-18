@@ -6,7 +6,14 @@ import path from "node:path";
 import { bddFeatureTargetFromFile } from "../playwright/feature-paths";
 import type { ScenarioResult } from "../schema/types";
 import { loadEnvLocal } from "./env";
-import { createR2Storage, r2EvidenceLocation, r2EvidencePrefix, resolveR2Config } from "./r2-client.mjs";
+import { renderEvidenceGalleryHtml } from "./evidence-gallery.mjs";
+import {
+  createR2Storage,
+  r2EvidenceIndexKey,
+  r2EvidenceLocation,
+  r2EvidencePrefix,
+  resolveR2Config,
+} from "./r2-client.mjs";
 
 // Upload is explicit unless the BDD runner invokes this with --auto.
 async function main() {
@@ -118,10 +125,6 @@ async function uploadR2Evidence(
           environment,
         });
       }
-      const staleKeys = existing
-        .map((item) => item.Key)
-        .filter((key): key is string => Boolean(key && !targetKeys.has(key)));
-      await storage.remove(staleKeys);
       for (const example of result.examples ?? []) {
         example.evidenceNames = currentAttachments
           .filter((attachment) => attachment.attachment.exampleId === example.id)
@@ -136,6 +139,32 @@ async function uploadR2Evidence(
           if (screenshot) step.evidenceName = screenshot.name;
         });
       }
+      const indexKey = r2EvidenceIndexKey(prefix);
+      const indexHtml = renderEvidenceGalleryHtml({
+        scenarioId: result.meta.id,
+        title: result.title,
+        environment,
+        status: result.status,
+        executedAt: result.executedAt,
+        durationMs: result.durationMs,
+        runId,
+        featureFile: result.file,
+        examples: result.examples ?? [],
+        attachmentNames: currentAttachments.map((attachment) => attachment.name),
+      });
+      await storage.put({
+        key: indexKey,
+        body: Buffer.from(indexHtml, "utf8"),
+        contentType: "text/html; charset=utf-8",
+        cacheControl: "no-cache, max-age=0",
+        runId,
+        scenarioId: result.meta.id,
+        environment,
+      });
+      const staleKeys = existing
+        .map((item) => item.Key)
+        .filter((key): key is string => Boolean(key && !targetKeys.has(key) && key !== indexKey));
+      await storage.remove(staleKeys);
       result.evidenceUrl = r2EvidenceLocation(storage.bucket, prefix);
     }
     fs.writeFileSync(resultsPath, JSON.stringify(results, null, 2));

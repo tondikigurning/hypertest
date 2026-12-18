@@ -115,3 +115,49 @@ test("step evidence uses one latest result even when upload failed", async () =>
     error: "Evidence upload failed.",
   });
 });
+
+test("evidence viewer excludes generated index.html gallery from file list", async () => {
+  const prefix = r2EvidencePrefix("stt1", "scenarios", "case-management/survey-template-manager", scenario.id);
+  const storage = {
+    bucket: "automation-evidence",
+    async list() {
+      return [{ Key: `${prefix}index.html` }, { Key: `${prefix}run-1-attachment-001.png` }];
+    },
+    async signDownload(key) {
+      return `https://example.invalid/${encodeURIComponent(key)}`;
+    },
+    close() {},
+  };
+  const handler = createEvidenceHandler({
+    catalog: async () => [scenario],
+    results: {
+      list: async () => [
+        {
+          scenarioId: scenario.id,
+          uploadStatus: "uploaded",
+          evidenceUrl: r2EvidenceLocation(storage.bucket, prefix),
+          examples: [],
+        },
+      ],
+    },
+    r2: () => storage,
+  });
+  const params = new URLSearchParams({ scenario: scenario.key, environment: "stt1" });
+  const request = {
+    method: "GET",
+    headers: { host: "127.0.0.1:3110" },
+    socket: { remoteAddress: "127.0.0.1" },
+    url: `/?${params}`,
+  };
+  const response = {
+    statusCode: 200,
+    setHeader() {},
+    end(body) {
+      this.body = body;
+    },
+  };
+  await handler(request, response);
+  const files = JSON.parse(response.body);
+  assert.equal(files.length, 1);
+  assert.equal(files[0].name, "run-1-attachment-001.png");
+});

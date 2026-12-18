@@ -2842,22 +2842,6 @@ body:has(dialog[open]) .agent-widget:not(:has(.agent-confirm-dialog[open])) {
   line-height: 1.6;
   font-weight: 400;
 }
-.agent-key-field {
-  position: relative;
-  min-width: 0;
-}
-.agent-key-field input {
-  padding-right: 88px;
-}
-.agent-panel .agent-key-toggle {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  min-height: 30px;
-  padding: 4px 8px;
-  border-color: transparent;
-  background: transparent;
-}
 .agent-settings-actions:empty {
   display: none;
 }

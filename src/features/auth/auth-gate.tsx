@@ -1,6 +1,6 @@
 import "./auth.css";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { FormField, PrimaryButton, TextInput } from "../../components";
+import { FormField, PrimaryButton, SecretField, TextInput } from "../../components";
 import { setAgentPrincipal } from "../agent/agent-api";
 import { setVariablesPrincipal } from "../runs/run-variables";
 import { AuthActionsContext, UserContext, type WorkspaceUser } from "./auth-context";
@@ -155,23 +155,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 />
               </FormField>
             )}
-            <FormField htmlFor="auth-password" label={user ? "Current password" : "Password"}>
-              <TextInput
-                id="auth-password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onValueChange={setPassword}
-                required
-              />
-            </FormField>
+            <SecretField
+              label={user ? "Current password" : "Password"}
+              id="auth-password"
+              name="password"
+              autoComplete="current-password"
+              value={password}
+              onValueChange={setPassword}
+              required
+            />
             {user && (
-              <FormField htmlFor="auth-new-password" label="New password">
-                <TextInput
+              <>
+                <SecretField
+                  label="New password"
                   id="auth-new-password"
                   name="new-password"
-                  type="password"
                   autoComplete="new-password"
                   minLength={12}
                   aria-describedby="password-hint"
@@ -182,7 +180,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 <span id="password-hint" className="auth-hint">
                   Use at least 12 characters.
                 </span>
-              </FormField>
+              </>
             )}
             {notice && (
               <p className="members-success" role="status">

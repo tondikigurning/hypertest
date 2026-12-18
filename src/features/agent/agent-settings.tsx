@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { FormField, SelectInput, TextInput } from "../../components";
+import { FormField, SecretField, SelectInput, TextInput } from "../../components";
 import { agentFetch } from "./agent-api";
 import {
   AgentAlert,
@@ -104,7 +104,6 @@ export function AgentSettings({
   const [selectedProvider, setSelectedProvider] = useState("9router");
   const [modelId, setModelId] = useState("");
   const [apiKey, setApiKey] = useState("");
-  const [keyVisible, setKeyVisible] = useState(false);
   const [baseUrl, setBaseUrl] = useState("");
   const [discoveredModels, setDiscoveredModels] = useState<Array<string>>([]);
   const [loading, setLoading] = useState(true);
@@ -225,7 +224,6 @@ export function AgentSettings({
   }, [available, selectedProvider, savedCredential, modelLoadAttempt]);
 
   const changeProvider = (value: string) => {
-    setKeyVisible(false);
     setSelectedProvider(value);
     setModelId(settings?.provider === value ? settings.model || "" : "");
     setApiKey(settings?.credentials.find((item) => item.provider === value)?.apiKey || "");
@@ -437,33 +435,21 @@ export function AgentSettings({
           </FormField>
         )}
 
-        <div className="agent-key-field">
-          <FormField htmlFor="agent-api-key" label="API key">
-            <TextInput
-              id="agent-api-key"
-              type={keyVisible ? "text" : "password"}
-              disabled={settingsBusy}
-              value={apiKey}
-              onValueChange={(value) => {
-                setApiKey(value);
-                setError("");
-                setNotice("");
-              }}
-              autoComplete="new-password"
-              spellCheck={false}
-              placeholder={savedCredential ? "Enter a replacement key" : "Paste API key"}
-            />
-          </FormField>
-          <AgentWorkspaceButton
-            className="agent-key-toggle"
-            aria-controls="agent-api-key"
-            aria-pressed={keyVisible}
-            disabled={settingsBusy}
-            onClick={() => setKeyVisible((visible) => !visible)}
-          >
-            {keyVisible ? "Hide key" : "Show key"}
-          </AgentWorkspaceButton>
-        </div>
+        <SecretField
+          key={selectedProvider}
+          label="API key"
+          id="agent-api-key"
+          disabled={settingsBusy}
+          value={apiKey}
+          onValueChange={(value) => {
+            setApiKey(value);
+            setError("");
+            setNotice("");
+          }}
+          autoComplete="new-password"
+          spellCheck={false}
+          placeholder={savedCredential ? "Enter a replacement key" : "Paste API key"}
+        />
         <AgentSettingsActions>
           <AgentWorkspaceButton
             type="button"

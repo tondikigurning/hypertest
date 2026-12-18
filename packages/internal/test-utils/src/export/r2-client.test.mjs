@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { legacyR2EvidencePrefix, parseR2EvidenceLocation, r2EvidenceLocation, r2EvidencePrefix } from "./r2-client.mjs";
+import {
+  legacyR2EvidencePrefix,
+  parseR2EvidenceLocation,
+  r2EvidenceIndexKey,
+  r2EvidenceLocation,
+  r2EvidencePrefix,
+  r2LatestResultsFeedKey,
+} from "./r2-client.mjs";
 
 const featurePath = "case-management/survey-template-manager";
 const scenarioId = "TEN_STM_LST_E2E_002";
@@ -27,4 +34,11 @@ test("legacy R2 evidence locations saved with generic roots remain readable", ()
   const legacyLocation = `r2://automation-evidence/${prefix}`;
 
   assert.equal(parseR2EvidenceLocation(legacyLocation)?.prefix, prefix);
+});
+
+test("R2 gallery index and environment feed keys are deterministic", () => {
+  const prefix = r2EvidencePrefix("stt1", "scenarios", featurePath, scenarioId);
+  assert.equal(r2EvidenceIndexKey(prefix), `stt1/${featurePath}/${scenarioId}/index.html`);
+  assert.equal(r2LatestResultsFeedKey("stt1"), "stt1/latest-results.csv");
+  assert.throws(() => r2LatestResultsFeedKey("stt1/../bad"));
 });

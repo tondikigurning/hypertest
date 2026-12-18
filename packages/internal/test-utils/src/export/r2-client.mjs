@@ -110,6 +110,17 @@ export function r2EvidenceLocation(bucket, prefix) {
   return `r2://${bucket}/${encodeURIComponent(root)}${path}`;
 }
 
+export function r2EvidenceIndexKey(prefix) {
+  return `${prefix}index.html`;
+}
+
+export function r2LatestResultsFeedKey(environment) {
+  if (!environment || !/^[a-z0-9-]+$/.test(environment)) {
+    throw new Error("Invalid environment for results feed.");
+  }
+  return `${encodeURIComponent(environment)}/latest-results.csv`;
+}
+
 export function parseR2EvidenceLocation(location) {
   let parsed;
   try {
@@ -161,14 +172,20 @@ export function createR2Storage(configResult = resolveR2Config()) {
       } while (continuationToken);
       return contents.filter((item) => item.Key);
     },
-    async put({ key, body, contentType, runId, scenarioId, environment }) {
+    async put({ key, body, contentType, cacheControl, runId, scenarioId, environment }) {
+      const metadata = Object.fromEntries(
+        Object.entries({ "run-id": runId, "scenario-id": scenarioId, environment }).filter(
+          ([, value]) => typeof value === "string" && value.length > 0,
+        ),
+      );
       await client.send(
         new PutObjectCommand({
           Bucket: config.bucket,
           Key: key,
           Body: body,
           ContentType: contentType,
-          Metadata: { "run-id": runId, "scenario-id": scenarioId, environment },
+          ...(cacheControl ? { CacheControl: cacheControl } : {}),
+          ...(Object.keys(metadata).length ? { Metadata: metadata } : {}),
         }),
       );
     },

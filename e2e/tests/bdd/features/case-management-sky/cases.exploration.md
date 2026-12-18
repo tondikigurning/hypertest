@@ -278,3 +278,25 @@
 
 - The reported run failed while searching for configured `SKY Cable`: the form and its exact option displayed `Sky Cable`, including both already-selected MSP fields. The shared selector now matches the complete configured name without case sensitivity; a local browser regression checks an already-selected value and a menu choice against a longer similarly named option.
 - One isolated STT1 retry passed the MSP fields and reached Submit. The WFM endorsement POST returned HTTP 404 `No Record Found`; the success dialog did not appear and no work-order reference was captured. The cause of the service response and the final persisted state remain unverified. No further submission was attempted. The retry did not update Hypertest results or upload evidence; the original failure remains recorded separately.
+
+### Cases parity import review (pending)
+
+- Scope: 96 generated SKY Cases scenarios and the regular Cases merge and pending-reply contract changes. SKY channel, classification-priority and Enterprise child prerequisites remain unverified. The six unimplemented journeys skip in both profiles.
+- Source: regular Cases features. Generated SKY IDs and flow tags use the SKY namespace; assignment, close, resolution and WFM IDs are explicitly mapped in the generator. The SKY Enterprise child scenario does not inherit the regular STT1 bypass.
+- Full preflight collected 635 tagged instances. No live scenario was run for this snapshot.
+
+#### Terminal scenario review
+
+- Pending manual review of the complete feature changes. Generated feature SHA-256 values follow. No acceptance has been recorded.
+
+- `e2e/tests/bdd/features/case-management-sky/cases/assignment.feature` SHA-256 `BCD3A4E339505B16B11D496EE75AD0B29CDD2CC4F4084942411E8126F57A9355`
+- `e2e/tests/bdd/features/case-management-sky/cases/bulk.feature` SHA-256 `5C3018EB551A3C64EC853E4341785C1E34CC6D2D8ABCA720D4C64D14C2B90B67`
+- `e2e/tests/bdd/features/case-management-sky/cases/collaboration.feature` SHA-256 `E6FDC5C11C2F3B8464501B56D2F27ABF579597C13BF7D9DF486D9F4E70E48075`
+- `e2e/tests/bdd/features/case-management-sky/cases/communications.feature` SHA-256 `BC0B87CD1BB4049C12059E88B4F8BF0BCEE76766131FAC330E7A0D34939A0665`
+- `e2e/tests/bdd/features/case-management-sky/cases/create.feature` SHA-256 `7C3D1F850D9E9C117AE4090E8BCB188DFADE14D01634167D43A1034EAC1EAFFB`
+- `e2e/tests/bdd/features/case-management-sky/cases/editing.feature` SHA-256 `D51AF68466549778AE77F3F3D32D7C837F3E48291A2AE96914A921B905681CCF`
+- `e2e/tests/bdd/features/case-management-sky/cases/integrations.feature` SHA-256 `75D7C564786F073197716AA9800A688F3564540202008FE1FB9684354BFB9B7F`
+- `e2e/tests/bdd/features/case-management-sky/cases/lifecycle.feature` SHA-256 `EE1AB3030259B9D1970E76AE8B39E9FA69824D876B5C3F682F1A1BF8F769CC29`
+- `e2e/tests/bdd/features/case-management-sky/cases/list-and-detail.feature` SHA-256 `53F5E1520ED37E05C8B222B88284F1962618EB002396EC952FCF692BDC623690`
+- `e2e/tests/bdd/features/case-management/cases/collaboration.feature` SHA-256 `D473A7EA701D8262DF9811D412938548489802538A8EFA33FCB086CDDDEF3C35`
+- `e2e/tests/bdd/features/case-management/cases/lifecycle.feature` SHA-256 `82C018565475BAA0F7AC5F18FEC8027A647E2BFC37B04AB2CCD7361F0D309197`

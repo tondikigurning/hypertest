@@ -15,7 +15,7 @@ const variables = [
   { name: "E2E_SKY_USERNAME", label: "SKY username", hidden: false, required: false },
   { name: "E2E_SKY_PASSWORD", label: "SKY password", hidden: true, required: false },
   { name: "E2E_SKY_ENTITY", label: "SKY entity", hidden: false, required: false, defaultValue: "Sky Cable" },
-  { name: "E2E_SKY_MSP", label: "SKY MSP", hidden: false, required: false, defaultValue: "SKY" },
+  { name: "E2E_SKY_MSP", label: "SKY MSP", hidden: false, required: false, defaultValue: "Sky Cable" },
   { name: "E2E_SKY_CASE_CUSTOMER_ID", label: "SKY case customer ID", hidden: false, required: false },
   { name: "E2E_SKY_CASE_SECOND_CUSTOMER_ID", label: "Second SKY case customer ID", hidden: false, required: false },
   { name: "E2E_ENTITY", label: "E2E entity", hidden: false, required: false, defaultValue: "Converge" },

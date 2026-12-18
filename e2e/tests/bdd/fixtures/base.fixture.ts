@@ -89,6 +89,10 @@ export const test = base.extend<BddFixtures>({
     network: [
         async ({ context, handlers, baseURL }, use, testInfo) => {
             const isMocked = testInfo.tags.includes("@mock");
+            const skyPrerequisiteMissing = testInfo.tags.includes("@organization-sky") && testInfo.tags.some((tag) =>
+                /^@TEN_CSK_(?:FED|EML|INB)_E2E_/.test(tag) ||
+                tag === "@TEN_CSK_CRT_E2E_004" || tag === "@TEN_CSK_CCH_E2E_002");
+            testInfo.skip(skyPrerequisiteMissing, "SKY channel, classification priority or Enterprise child prerequisites are unverified.");
             if (testInfo.tags.includes("@bypass-e2e-data-safety")) {
                 const target = process.env.RUN_TARGET || baseURL;
                 const host = target ? new URL(target).hostname.toLowerCase() : "";

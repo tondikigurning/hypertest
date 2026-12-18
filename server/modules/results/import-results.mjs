@@ -2,8 +2,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import { createCatalogStore } from "../catalog/catalog-store.mjs";
 import { mergeRunResults } from "../runs/merge-run-results.mjs";
 import { createRunEventReader } from "../runs/run-event-reader.mjs";
+import { publishEnvironmentFeed } from "./r2-feed.mjs";
 import { createResultJournal, pendingDirectory } from "./result-journal.mjs";
 import { createResultStore } from "./result-store.mjs";
 
@@ -19,8 +21,10 @@ if (
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for direct BDD import.");
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 try {
+  const db = drizzle(pool);
+  const resultsStore = createResultStore(() => db);
   const journal = createResultJournal(
-    createResultStore(() => drizzle(pool)),
+    resultsStore,
     pendingDirectory(fileURLToPath(new URL("../../../", import.meta.url))),
   );
   await journal.recover();
@@ -38,6 +42,13 @@ try {
     results,
     phase === "failed" ? "failed" : phase === "after" ? "uploaded" : "unavailable",
   );
+  if (phase === "after" || phase === "failed") {
+    await publishEnvironmentFeed({
+      environment,
+      catalog: createCatalogStore(() => db),
+      resultsStore,
+    }).catch(() => {});
+  }
 } finally {
   await pool.end();
 }

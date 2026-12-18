@@ -24,11 +24,12 @@ export interface R2Storage {
   list(prefix: string): Promise<Array<R2Object>>;
   put(input: {
     key: string;
-    body: Buffer;
+    body: Buffer | string;
     contentType: string;
-    runId: string;
-    scenarioId: string;
-    environment: string;
+    cacheControl?: string;
+    runId?: string;
+    scenarioId?: string;
+    environment?: string;
   }): Promise<void>;
   remove(keys: Array<string>): Promise<void>;
   signDownload(key: string, downloadName?: string): Promise<string>;
@@ -56,5 +57,7 @@ export function legacyR2EvidencePrefix(
   scenarioId: string,
 ): string;
 export function r2EvidenceLocation(bucket: string, prefix: string): string;
+export function r2EvidenceIndexKey(prefix: string): string;
+export function r2LatestResultsFeedKey(environment: string): string;
 export function parseR2EvidenceLocation(location: string): { bucket: string; prefix: string } | null;
 export function createR2Storage(configResult?: R2ConfigResult): R2Storage | null;
